@@ -10,6 +10,18 @@ try { session = JSON.parse(localStorage.getItem('take5') || 'null'); } catch {}
 let pendingName = localStorage.getItem('take5name') || '';
 let pendingCode = '';
 
+// Voorkeuren (blijven bewaard op dit apparaat)
+const prefs = (() => {
+  const KEY = 'take5prefs';
+  const p = { sound: true, shouts: true, fx: true, vibrate: true, wake: true };
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (saved) Object.assign(p, saved);
+    else if (localStorage.getItem('take5mute') === '1') p.sound = false; // oude mute-instelling meenemen
+  } catch {}
+  return new Proxy(p, { set(t, k, v) { t[k] = v; try { localStorage.setItem(KEY, JSON.stringify(t)); } catch {} return true; } });
+})();
+
 const points = (n) => (n === 55 ? 7 : n % 11 === 0 ? 5 : n % 10 === 0 ? 3 : n % 5 === 0 ? 2 : 1);
 const sum = (a) => a.reduce((s, c) => s + points(c), 0);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -31,7 +43,8 @@ async function post(m) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ...m, ...(session ? { code: session.code, token: session.token, pid: session.id } : {}) }),
   });
-  const j = await r.json();
+  let j;
+  try { j = await r.json(); } catch { throw new TypeError('Server niet bereikbaar'); } // bijv. een 502-pagina
   if (!r.ok) throw new Error(j.error || 'Fout');
   return j;
 }
@@ -41,6 +54,7 @@ function onResponse(j) {
     session = { code: j.code, token: j.token, id: j.id };
     localStorage.setItem('take5', JSON.stringify(session));
   }
+  netOk();
   if (j.left) return clearSession();
   if (S && S.code === j.state.code && j.state.v < S.v) return; // oud antwoord
   const cmp = JSON.stringify({ ...j.state, now: 0, chat: 0 });
@@ -50,11 +64,13 @@ function onResponse(j) {
   if (S.now) skew = S.now - Date.now();
   if (changed) render();
   chatUpdate(S.chat || []);
+  wakeSync();
+  titleSync();
   if (!busy) schedulePoll();
 }
 
 function fail(e) {
-  if (e instanceof TypeError) return; // netwerk even weg: volgende poll probeert opnieuw
+  if (e instanceof TypeError) { netFail(); return; } // netwerk even weg: volgende poll probeert opnieuw
   toast(e.message);
   if (e.message === 'Sessie verlopen' || (session && e.message === 'Kamer niet gevonden')) clearSession();
 }
@@ -78,6 +94,8 @@ let skew = 0; // verschil tussen server- en clientklok
 let pollTimer = null;
 const serverNow = () => Date.now() + skew;
 function nextDelay() {
+  if (document.hidden) return 4000; // tabblad op de achtergrond: rustiger
+  if (netFails) return Math.min(5000, 1000 + netFails * 700); // geen verbinding: niet bestoken
   if (!S) return 1000;
   const g = S.gamePhase;
   let d = S.phase !== 'game' ? 1000 : g === 'resolving' || g === 'chooseRow' || g === 'roundEnd' ? 450 : 700;
@@ -99,15 +117,13 @@ schedulePoll(800);
 // ---------- geluid, trillen, effecten ----------
 const sfx = (() => {
   let ctx = null;
-  let muted = false;
-  try { muted = localStorage.getItem('take5mute') === '1'; } catch {}
   const ac = () => {
     if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch {} }
     if (ctx && ctx.state === 'suspended') ctx.resume();
     return ctx;
   };
   const tone = (type, f0, f1, dur, vol = 0.12, delay = 0, vib = 0) => {
-    const a = muted ? null : ac();
+    const a = !prefs.sound ? null : ac();
     if (!a) return;
     const t = a.currentTime + delay;
     const o = a.createOscillator();
@@ -126,7 +142,7 @@ const sfx = (() => {
     o.start(t); o.stop(t + dur + 0.02);
   };
   const noise = (dur, vol, f0, f1, delay = 0) => {
-    const a = muted ? null : ac();
+    const a = !prefs.sound ? null : ac();
     if (!a) return;
     const t = a.currentTime + delay;
     const buf = a.createBuffer(1, Math.max(1, Math.floor(a.sampleRate * dur)), a.sampleRate);
@@ -142,8 +158,7 @@ const sfx = (() => {
     s.connect(f); f.connect(g); g.connect(a.destination); s.start(t);
   };
   return {
-    get muted() { return muted; },
-    toggle() { muted = !muted; try { localStorage.setItem('take5mute', muted ? '1' : '0'); } catch {} if (!muted) this.tick(); return muted; },
+    get muted() { return !prefs.sound; },
     unlock: ac,
     tick() { tone('triangle', 900, 700, 0.06, 0.06); },
     flip(delay = 0) { noise(0.07, 0.25, 3500, 1800, delay); tone('triangle', 520, 380, 0.05, 0.05, delay); },
@@ -163,7 +178,7 @@ const sfx = (() => {
     win() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone('triangle', f, f, 0.35, 0.1, i * 0.11)); },
   };
 })();
-const buzz = (p) => { if (!sfx.muted && navigator.vibrate) { try { navigator.vibrate(p); } catch {} } };
+const buzz = (p) => { if (prefs.vibrate && navigator.vibrate) { try { navigator.vibrate(p); } catch {} } };
 document.addEventListener('pointerdown', () => sfx.unlock(), { once: true });
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -249,6 +264,7 @@ function impact(L, rect, who = '', seed = 0, kind = '') {
   if (L === 0 || reduced()) return;
   const cx = rect.left + rect.width / 2;
   const cy = rect.top + rect.height / 2;
+  if (prefs.fx) {
   // schermschudden (alles behalve de vaste kaartenbalk: een transform op #app zou die laten verspringen)
   const amp = 2 + k * 3.2;
   const steps = Math.round(8 + k * 3);
@@ -293,18 +309,21 @@ function impact(L, rect, who = '', seed = 0, kind = '') {
       { transform: `translate(calc(-50% + ${dx * 1.1}px), calc(-50% + ${dy + 70 + k * 15}px)) rotate(${rnd() * 900}deg)`, opacity: 0 },
     ], { duration: 600 + rnd() * (400 + k * 120), easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'forwards' }).finished.then(() => p.remove(), () => p.remove());
   }
-  // schreeuw (altijd maar één tegelijk)
+  }
+  if (!prefs.shouts) return;
+  // schreeuw (altijd maar één tegelijk). Eigen toeval, zodat iedereen dezelfde tekst ziet ook als effecten uit staan.
+  const rs = seeded(seed * 40503 + 99);
   document.querySelectorAll('.shout').forEach((e) => e.remove());
   const pool = SHOUTS[L];
-  let txt = pool[(rnd() * pool.length) | 0].replace('{n}', who || 'jij').replace('{naam}', who || 'jij');
-  txt = txt.replace('{titel}', TITELS[(rnd() * TITELS.length) | 0]);
+  let txt = pool[(rs() * pool.length) | 0].replace('{n}', who || 'jij').replace('{naam}', who || 'jij');
+  txt = txt.replace('{titel}', TITELS[(rs() * TITELS.length) | 0]);
   if (L >= 4) txt = txt.toUpperCase();
   const t = document.createElement('div');
   t.className = 'shout' + (txt.length > 22 ? ' wrap' : '');
   t.textContent = txt;
   t.style.setProperty('--fs', (1.6 + k * 0.9) * (txt.length > 22 ? 0.62 : 1) + 'rem');
   t.style.setProperty('--dur', 2.3 + L * 0.15 + 's');
-  t.style.setProperty('--tilt', (rnd() > 0.5 ? 1 : -1) * (2 + k) + 'deg');
+  t.style.setProperty('--tilt', (rs() > 0.5 ? 1 : -1) * (2 + k) + 'deg');
   document.body.appendChild(t);
   // echt meten: de tekst (incl. de 1,25x piek van de animatie) moet binnen het scherm blijven
   const maxW = innerWidth * 0.64;
@@ -507,7 +526,7 @@ function renderLobby() {
     <div class="panel codebox">
       <div class="muted">Deel deze code met je vrienden</div>
       <div class="code">${S.code}</div>
-      <button class="sec" id="copy">🔗 Kopieer uitnodigingslink</button>
+      <button class="sec" id="copy">🔗 ${navigator.share ? 'Deel uitnodiging' : 'Kopieer uitnodigingslink'}</button>
     </div>
     <div class="panel">
       <div class="row-flex"><h3>Spelers</h3><span class="tag">${S.players.length}/10</span>
@@ -535,10 +554,7 @@ function renderLobby() {
         : `<p class="muted" style="margin:12px 0 0">${allReady ? '⏳ Wachten tot de host het spel start…' : `Wachten op: ${esc(waiting.map((p) => p.name).join(', '))}`} (eindscore ${S.targetScore})</p>`}
     </div>
     <p style="text-align:center"><button class="sec sm" id="leave">Verlaat kamer</button></p>`;
-  document.getElementById('copy').onclick = () => {
-    const url = `${location.origin}/?code=${S.code}`;
-    (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => toast('Link gekopieerd'), () => prompt('Kopieer link', url));
-  };
+  document.getElementById('copy').onclick = shareInvite;
   document.getElementById('leave').onclick = () => send({ t: 'leave' });
   document.getElementById('ready').onclick = () => { sfx.tick(); buzz(10); send({ t: 'ready', v: !me.ready }); };
   if (host) {
@@ -929,16 +945,152 @@ chatBtn.onclick = () => chatToggle();
 chatBox.querySelector('#chatclose').onclick = () => chatToggle(false);
 chatBox.querySelector('#chatform').onsubmit = (e) => { e.preventDefault(); chatSend(chatInput.value); };
 chatBox.querySelector('#chatquick').onclick = (e) => { const b = e.target.closest('button'); if (b) chatSend(b.textContent); };
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && chatOpen) chatToggle(false); });
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { if (modalEl) closeModal(); else if (chatOpen) chatToggle(false); return; }
+  if (e.key === 'Tab' && modalEl) { // focus blijft in het venster
+    const f = [...modalEl.querySelectorAll('button, [href], input, select')].filter((x) => !x.disabled && x.offsetParent !== null);
+    if (!f.length) return;
+    const first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
+});
 
-// mute-knop
-const muteBtn = document.createElement('button');
-muteBtn.id = 'mute';
-muteBtn.className = 'sec';
-const paintMute = () => { muteBtn.textContent = sfx.muted ? '🔇' : '🔊'; muteBtn.title = sfx.muted ? 'Geluid aan' : 'Geluid uit'; };
-muteBtn.onclick = () => { sfx.toggle(); paintMute(); };
-paintMute();
-document.body.appendChild(muteBtn);
+// ---------- vensters: instellingen en uitleg ----------
+let modalEl = null;
+let modalPrevFocus = null;
+function openModal(title, html, onMount) {
+  closeModal();
+  modalPrevFocus = document.activeElement;
+  modalEl = document.createElement('div');
+  modalEl.className = 'modal';
+  modalEl.innerHTML = `<div class="modal-card" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+    <div class="modal-head"><h3>${esc(title)}</h3><button class="sec sm" data-close aria-label="Sluiten">✕</button></div>
+    <div class="modal-body">${html}</div></div>`;
+  modalEl.addEventListener('click', (e) => { if (e.target === modalEl || e.target.closest('[data-close]')) closeModal(); });
+  document.body.appendChild(modalEl);
+  document.body.classList.add('modal-open');
+  if (onMount) onMount(modalEl);
+  modalEl.querySelector('[data-close]').focus();
+}
+function closeModal() {
+  if (!modalEl) return;
+  modalEl.remove();
+  modalEl = null;
+  document.body.classList.remove('modal-open');
+  if (modalPrevFocus && modalPrevFocus.focus) modalPrevFocus.focus();
+}
+
+const TOGGLES = [
+  ['sound', '🔊', 'Geluid', 'Klappen, omdraaien en de fanfare'],
+  ['shouts', '🗣️', 'Spotkreten', 'De brutale teksten bij een zware klap'],
+  ['fx', '💥', 'Schudden en flitsen', 'Schermschudden, rode flits en vonken'],
+  ['vibrate', '📳', 'Trillen', 'Alleen op telefoons'],
+  ['wake', '🌙', 'Scherm aan houden', 'Je scherm gaat niet uit tijdens het spel'],
+];
+
+function openSettings() {
+  const rows = TOGGLES.map(([k, ic, name, desc]) => `<div class="set-row"><span class="set-ic">${ic}</span>
+    <span class="set-txt"><b>${name}</b><small>${desc}</small></span>
+    <button class="switch" role="switch" data-pref="${k}" aria-checked="${prefs[k]}" aria-label="${name}"><i></i></button></div>`).join('');
+  openModal('Instellingen', `${rows}
+    <div class="set-actions">
+      <button class="sec" id="set-rules">📖 Hoe werkt het spel?</button>
+      ${session && S ? '<button class="sec" id="set-share">🔗 Nodig iemand uit</button>' : ''}
+    </div>`, (m) => {
+    m.querySelectorAll('[data-pref]').forEach((b) => (b.onclick = () => {
+      const k = b.dataset.pref;
+      prefs[k] = !prefs[k];
+      b.setAttribute('aria-checked', prefs[k]);
+      if (k === 'sound' && prefs.sound) sfx.tick();
+      if (k === 'vibrate' && prefs.vibrate) buzz(30);
+      if (k === 'wake') wakeSync();
+    }));
+    m.querySelector('#set-rules').onclick = openRules;
+    const sh = m.querySelector('#set-share');
+    if (sh) sh.onclick = () => { closeModal(); shareInvite(); };
+  });
+}
+
+function openRules() {
+  const legend = [[1, '1 koe'], [15, '2 koeien'], [20, '3 koeien'], [33, '5 koeien'], [55, '7 koeien']]
+    .map(([n, t]) => `<div class="rl-card">${cardHtml(n, 'sm').replace('<div class="card', '<div style="--w:46px" class="card')}<small>${t}</small></div>`).join('');
+  openModal('Hoe werkt het spel?', `<ol class="rules">
+    <li><b>Doel:</b> zo weinig mogelijk koeienkoppen 🐮 pakken. Wie het laagst staat als iemand de eindscore haalt, wint.</li>
+    <li><b>Elke beurt</b> kies je <i>geheim</i> één kaart. Als iedereen gekozen heeft, worden alle kaarten omgedraaid en van <b>laag naar hoog</b> neergelegd.</li>
+    <li>Een kaart gaat op de rij waarvan de <b>laatste kaart het dichtstbij en lager</b> is dan jouw kaart.</li>
+    <li><b>De zesde kaart:</b> leg jij de zesde kaart in een rij? Dan pak je de 5 kaarten en jouw kaart begint de rij opnieuw. Au!</li>
+    <li><b>Te lage kaart:</b> past je kaart nergens? Dan kies je zelf een rij om te pakken (liefst een met weinig koeien).</li>
+    <li>Na 10 beurten telt de ronde. De koeienkoppen op de kaarten die je pakte tellen als strafpunten.</li>
+  </ol>
+  <div class="rl-title">Koeienkoppen per kaart</div>
+  <div class="rl-legend">${legend}</div>
+  <p class="muted rl-note">Eindigt op 5 = 2 · eindigt op 0 = 3 · dubbel getal (11, 22…) = 5 · de 55 = 7 · de rest = 1.</p>
+  <p class="muted rl-note"><b>Tip:</b> tik op een kaart in je hand om te zien op welke rij hij valt. Tik nog een keer om hem te spelen.</p>`);
+}
+
+function shareInvite() {
+  if (!S) return;
+  const url = `${location.origin}/?code=${S.code}`;
+  const text = `Doe mee met Take 5! Kamercode ${S.code}`;
+  if (navigator.share) {
+    navigator.share({ title: 'Take 5!', text, url }).catch(() => {});
+  } else {
+    (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => toast('Link gekopieerd'), () => prompt('Kopieer link', url));
+  }
+}
+
+const menuBtn = document.createElement('button');
+menuBtn.id = 'menubtn';
+menuBtn.className = 'sec';
+menuBtn.setAttribute('aria-label', 'Instellingen');
+menuBtn.title = 'Instellingen en uitleg';
+menuBtn.textContent = '⚙️';
+menuBtn.onclick = openSettings;
+document.body.appendChild(menuBtn);
+
+// ---------- verbinding, achtergrond, scherm aan, titel ----------
+const connEl = document.createElement('div');
+connEl.id = 'conn';
+connEl.setAttribute('role', 'status');
+connEl.hidden = true;
+connEl.textContent = '📡 Geen verbinding — we proberen het opnieuw…';
+document.body.appendChild(connEl);
+let netFails = 0;
+function netFail() {
+  netFails++;
+  if (netFails >= 2 && session) connEl.hidden = false;
+}
+function netOk() {
+  netFails = 0;
+  connEl.hidden = true;
+}
+
+let wakeLock = null;
+async function wakeSync() {
+  const want = prefs.wake && !document.hidden && S && S.phase === 'game' && S.gamePhase !== 'gameOver' && 'wakeLock' in navigator;
+  try {
+    if (want && !wakeLock) {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+    } else if (!want && wakeLock) {
+      await wakeLock.release();
+      wakeLock = null;
+    }
+  } catch { wakeLock = null; }
+}
+
+const BASE_TITLE = document.title;
+function titleSync() {
+  const myTurn = S && S.phase === 'game' && ((S.gamePhase === 'choosing' && S.myChoice === null) || (S.gamePhase === 'chooseRow' && S.waitingFor === S.you));
+  document.title = document.hidden && myTurn ? '🔔 Jouw beurt! · Take 5' : BASE_TITLE;
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) schedulePoll(0); // meteen bijwerken als je terugkomt
+  wakeSync();
+  titleSync();
+});
 
 // ---------- start ----------
 const urlCode = new URLSearchParams(location.search).get('code');
