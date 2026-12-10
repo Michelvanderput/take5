@@ -797,10 +797,6 @@ function renderGame() {
         if (!tipSeen) { tipSeen = true; try { localStorage.setItem('take5tip', '1'); } catch {} }
         renderGame();
       };
-      if (canHover) { // met de muis: alvast zien waar een kaart zou vallen
-        el.onmouseenter = () => showPreview(+el.dataset.card);
-        el.onmouseleave = () => showPreview(selected);
-      }
     });
   }
   const pb = document.getElementById('play');
