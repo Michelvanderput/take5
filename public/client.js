@@ -418,38 +418,6 @@ function confetti(seed = 1) {
   requestAnimationFrame(loop);
 }
 
-// ---------- voorvertoning: waar valt mijn kaart? ----------
-const targetRowFor = (card) => {
-  let best = -1;
-  let bd = Infinity;
-  S.rows.forEach((r, i) => { const d = card - r[r.length - 1]; if (d > 0 && d < bd) { bd = d; best = i; } });
-  return best;
-};
-/** kind: ok | five (wordt de 5e kaart) | six (6e kaart: je pakt de rij) | low (te laag: je kiest een rij) */
-function previewInfo(card) {
-  const i = targetRowFor(card);
-  if (i < 0) return { kind: 'low', row: -1, pts: 0 };
-  const len = S.rows[i].length;
-  return { kind: len >= 5 ? 'six' : len === 4 ? 'five' : 'ok', row: i, pts: sum(S.rows[i]) };
-}
-function showPreview(card) {
-  app.querySelectorAll('.brow.target').forEach((e) => e.classList.remove('target', 'ok', 'five', 'six', 'low'));
-  app.querySelectorAll('.card.ghost').forEach((e) => { const d = document.createElement('div'); d.className = 'card empty'; e.replaceWith(d); });
-  if (card == null || !S || S.gamePhase !== 'choosing' || S.myChoice !== null) return;
-  const info = previewInfo(card);
-  if (info.row < 0) return;
-  const rowEl = app.querySelector(`.brow[data-row="${info.row}"]`);
-  if (!rowEl) return;
-  rowEl.classList.add('target', info.kind);
-  const slot = rowEl.querySelector('.card.empty');
-  if (slot && info.kind !== 'six') {
-    const g = elFrom(cardHtml(card, 'ghost'));
-    g.removeAttribute('data-card'); // is geen echte kaart op het bord
-    slot.replaceWith(g);
-  }
-}
-let tipSeen = false;
-try { tipSeen = localStorage.getItem('take5tip') === '1'; } catch {}
 const canHover = matchMedia('(hover: hover)').matches;
 
 // ---------- rendering ----------
@@ -668,14 +636,8 @@ function renderGame() {
   let alert = false;
   if (g === 'choosing') {
     if (S.myChoice) status = 'Gekozen — even wachten…';
-    else if (selected !== null && S.hand.includes(selected)) {
-      const pv = previewInfo(selected);
-      const go = phone ? ' · tik nogmaals' : ' · Enter';
-      if (pv.kind === 'six') { alert = true; status = `⚠ ${selected} wordt de 6e kaart: je pakt ${pv.pts} ${cowSvg()}`; }
-      else if (pv.kind === 'low') { alert = true; status = `⚠ ${selected} is te laag: je pakt een rij`; }
-      else if (pv.kind === 'five') status = `${selected} → rij ${pv.row + 1} (5e kaart)${go}`;
-      else status = `${selected} → rij ${pv.row + 1}${go}`;
-    } else status = !tipSeen ? 'Tik een kaart: zie waar hij valt' : phone ? 'Kies een kaart' : 'Kies een kaart uit je hand';
+    else if (selected !== null && S.hand.includes(selected)) status = phone ? 'Tik nogmaals om te spelen' : 'Klik nogmaals of druk Enter om te spelen';
+    else status = phone ? 'Kies een kaart' : 'Kies een kaart uit je hand';
   }
   else if (g === 'resolving') status = 'Kaarten worden neergelegd…';
   else if (g === 'chooseRow') {
@@ -788,13 +750,11 @@ function renderGame() {
   rehide();
   if (S.myChoice === null && selected !== null && !S.hand.includes(selected)) selected = null;
   if (canPlay) {
-    showPreview(selected);
     app.querySelectorAll('.hand .card').forEach((el) => {
       el.onclick = () => {
         const card = +el.dataset.card;
         if (selected === card) { playSelected(); return; } // nogmaals tikken = spelen
         selected = card; sfx.tick(); buzz(8);
-        if (!tipSeen) { tipSeen = true; try { localStorage.setItem('take5tip', '1'); } catch {} }
         renderGame();
       };
     });
@@ -1138,7 +1098,7 @@ function openRules() {
   <div class="rl-title">Koeienkoppen per kaart</div>
   <div class="rl-legend">${legend}</div>
   <p class="muted rl-note">Eindigt op 5 = 2 · eindigt op 0 = 3 · dubbel getal (11, 22…) = 5 · de 55 = 7 · de rest = 1.</p>
-  <p class="muted rl-note"><b>Tip:</b> tik op een kaart in je hand om te zien op welke rij hij valt (let op de waarschuwing bij de 6e kaart). Tik nog een keer om hem te spelen.</p>
+  <p class="muted rl-note"><b>Tip:</b> tik op een kaart in je hand om hem te kiezen en tik nog een keer om hem te spelen.</p>
   ${canHover ? '<p class="muted rl-note"><b>Toetsenbord:</b> ← → kaart kiezen · Enter speelt · bij een te lage kaart kies je de rij met 1–4.</p>' : ''}`);
 }
 

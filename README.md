@@ -15,7 +15,7 @@ npm start   # http://localhost:3000
 
 ## Handig tijdens het spelen
 
-- **Voorvertoning:** tik of klik op een kaart en je ziet op welke rij hij valt, met een waarschuwing bij de 5e kaart, de 6e kaart (je pakt de rij) of een te lage kaart. Tik nogmaals om te spelen.
+- **Kaart spelen:** tik of klik op een kaart om hem te kiezen en nogmaals om hem te spelen.
 - **Toetsenbord:** ← → kiezen, Enter speelt, 1–4 kiest een rij bij een te lage kaart.
 - **Instellingen (⚙️):** geluid, spotkreten, schudden/flitsen, trillen en scherm aan houden; plus de uitleg "Hoe werkt het spel?".
 - **Reacties:** de emoji 😂 😭 👏 🔥 in de chat zweven voor iedereen in beeld.
