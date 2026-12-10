@@ -418,6 +418,40 @@ function confetti(seed = 1) {
   requestAnimationFrame(loop);
 }
 
+// ---------- voorvertoning: waar valt mijn kaart? ----------
+const targetRowFor = (card) => {
+  let best = -1;
+  let bd = Infinity;
+  S.rows.forEach((r, i) => { const d = card - r[r.length - 1]; if (d > 0 && d < bd) { bd = d; best = i; } });
+  return best;
+};
+/** kind: ok | five (wordt de 5e kaart) | six (6e kaart: je pakt de rij) | low (te laag: je kiest een rij) */
+function previewInfo(card) {
+  const i = targetRowFor(card);
+  if (i < 0) return { kind: 'low', row: -1, pts: 0 };
+  const len = S.rows[i].length;
+  return { kind: len >= 5 ? 'six' : len === 4 ? 'five' : 'ok', row: i, pts: sum(S.rows[i]) };
+}
+function showPreview(card) {
+  app.querySelectorAll('.brow.target').forEach((e) => e.classList.remove('target', 'ok', 'five', 'six', 'low'));
+  app.querySelectorAll('.card.ghost').forEach((e) => { const d = document.createElement('div'); d.className = 'card empty'; e.replaceWith(d); });
+  if (card == null || !S || S.gamePhase !== 'choosing' || S.myChoice !== null) return;
+  const info = previewInfo(card);
+  if (info.row < 0) return;
+  const rowEl = app.querySelector(`.brow[data-row="${info.row}"]`);
+  if (!rowEl) return;
+  rowEl.classList.add('target', info.kind);
+  const slot = rowEl.querySelector('.card.empty');
+  if (slot && info.kind !== 'six') {
+    const g = elFrom(cardHtml(card, 'ghost'));
+    g.removeAttribute('data-card'); // is geen echte kaart op het bord
+    slot.replaceWith(g);
+  }
+}
+let tipSeen = false;
+try { tipSeen = localStorage.getItem('take5tip') === '1'; } catch {}
+const canHover = matchMedia('(hover: hover)').matches;
+
 // ---------- rendering ----------
 const cowSvg = (n = 1) => '<svg class="cow"><use href="#cow"/></svg>'.repeat(n);
 const hue = (s) => [...String(s)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 360, 7);
@@ -525,7 +559,7 @@ function renderLobby() {
     <section class="hero" style="padding-bottom:6px"><h1><span class="grad-text">Take 5!</span></h1></section>
     <div class="panel codebox">
       <div class="muted">Deel deze code met je vrienden</div>
-      <div class="code">${S.code}</div>
+      <div class="code" id="codebig" role="button" tabindex="0" title="Tik om de code te kopiëren">${S.code}</div>
       <button class="sec" id="copy">🔗 ${navigator.share ? 'Deel uitnodiging' : 'Kopieer uitnodigingslink'}</button>
     </div>
     <div class="panel">
@@ -555,6 +589,10 @@ function renderLobby() {
     </div>
     <p style="text-align:center"><button class="sec sm" id="leave">Verlaat kamer</button></p>`;
   document.getElementById('copy').onclick = shareInvite;
+  const cb = document.getElementById('codebig');
+  const copyCode = () => (navigator.clipboard ? navigator.clipboard.writeText(S.code) : Promise.reject()).then(() => { toast('Code gekopieerd'); sfx.tick(); }, () => {});
+  cb.onclick = copyCode;
+  cb.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); copyCode(); } };
   document.getElementById('leave').onclick = () => send({ t: 'leave' });
   document.getElementById('ready').onclick = () => { sfx.tick(); buzz(10); send({ t: 'ready', v: !me.ready }); };
   if (host) {
@@ -621,7 +659,17 @@ function renderGame() {
   const phone = innerWidth <= 560; // op een telefoon: Speel-knop in de statusregel i.p.v. een extra rij onderaan
   let status = '';
   let alert = false;
-  if (g === 'choosing') status = S.myChoice ? 'Gekozen — even wachten…' : phone ? (selected ? 'Tik nogmaals om te spelen' : 'Kies een kaart') : 'Kies een kaart uit je hand';
+  if (g === 'choosing') {
+    if (S.myChoice) status = 'Gekozen — even wachten…';
+    else if (selected !== null && S.hand.includes(selected)) {
+      const pv = previewInfo(selected);
+      const go = phone ? ' · tik nogmaals' : ' · Enter';
+      if (pv.kind === 'six') { alert = true; status = `⚠ ${selected} wordt de 6e kaart: je pakt ${pv.pts} ${cowSvg()}`; }
+      else if (pv.kind === 'low') { alert = true; status = `⚠ ${selected} is te laag: je pakt een rij`; }
+      else if (pv.kind === 'five') status = `${selected} → rij ${pv.row + 1} (5e kaart)${go}`;
+      else status = `${selected} → rij ${pv.row + 1}${go}`;
+    } else status = !tipSeen ? 'Tik een kaart: zie waar hij valt' : phone ? 'Kies een kaart' : 'Kies een kaart uit je hand';
+  }
   else if (g === 'resolving') status = 'Kaarten worden neergelegd…';
   else if (g === 'chooseRow') {
     alert = needMyRow;
@@ -733,11 +781,20 @@ function renderGame() {
   rehide();
   if (S.myChoice === null && selected !== null && !S.hand.includes(selected)) selected = null;
   if (canPlay) {
-    app.querySelectorAll('.hand .card').forEach((el) => (el.onclick = () => {
-      const card = +el.dataset.card;
-      if (selected === card) { playSelected(); return; } // nogmaals tikken = spelen
-      selected = card; sfx.tick(); buzz(8); renderGame();
-    }));
+    showPreview(selected);
+    app.querySelectorAll('.hand .card').forEach((el) => {
+      el.onclick = () => {
+        const card = +el.dataset.card;
+        if (selected === card) { playSelected(); return; } // nogmaals tikken = spelen
+        selected = card; sfx.tick(); buzz(8);
+        if (!tipSeen) { tipSeen = true; try { localStorage.setItem('take5tip', '1'); } catch {} }
+        renderGame();
+      };
+      if (canHover) { // met de muis: alvast zien waar een kaart zou vallen
+        el.onmouseenter = () => showPreview(+el.dataset.card);
+        el.onmouseleave = () => showPreview(selected);
+      }
+    });
   }
   const pb = document.getElementById('play');
   if (pb && canPlay) pb.onclick = () => playSelected();
@@ -882,6 +939,27 @@ let chatSeen = 0; // hoogste bericht dat de gebruiker heeft gezien
 let chatLast = -1;
 let chatInit = false;
 const QUICK = ['😂', '😭', '👏', '🔥', 'Boem!', 'Sukkel 😅', 'GG'];
+const REACTS = ['😂', '😭', '👏', '🔥']; // losse emoji zweven voor iedereen in beeld
+let reactSeen = -1;
+
+function floatEmoji(pid, emoji) {
+  if (reduced()) return;
+  const av = app.querySelector(`.pl[data-pid="${pid}"] .avatar`);
+  const r = av ? av.getBoundingClientRect() : { left: innerWidth / 2 - 16, top: innerHeight * 0.55, width: 32, height: 32 };
+  const copies = prefs.fx ? 3 : 1;
+  for (let i = 0; i < copies; i++) {
+    const e = document.createElement('div');
+    e.className = 'react';
+    e.textContent = emoji;
+    e.style.left = r.left + r.width / 2 + (i - (copies - 1) / 2) * 26 + 'px';
+    e.style.top = r.top + r.height + 'px';
+    e.style.animationDelay = i * 130 + 'ms';
+    e.style.setProperty('--sway', (i % 2 ? 1 : -1) * (14 + i * 6) + 'px');
+    document.body.appendChild(e);
+    e.addEventListener('animationend', () => e.remove());
+  }
+  sfx.tick();
+}
 const chatList = chatBox.querySelector('#chatlist');
 chatBox.querySelector('#chatquick').innerHTML = QUICK.map((q) => `<button type="button" class="sec sm">${q}</button>`).join('');
 const chatInput = chatBox.querySelector('#chatinput');
@@ -908,6 +986,11 @@ function chatUpdate(list) {
   if (chatBtn.hidden) { if (chatOpen) chatToggle(false); return; }
   const top = list.length ? list[list.length - 1].n : 0;
   if (!chatInit) chatSeen = top; // bij (her)laden zijn oude berichten niet 'nieuw'
+  if (reactSeen < 0) reactSeen = top; // oude berichten niet opnieuw laten zweven
+  for (const m of list) {
+    if (m.n > reactSeen && REACTS.includes(m.text)) floatEmoji(m.id, m.text);
+  }
+  reactSeen = Math.max(reactSeen, top);
   if (top === chatLast) return;
   const fresh = list.filter((m) => m.n > chatSeen && !(S && m.id === S.you));
   if (chatInit && fresh.length && !chatOpen) sfx.tick();
@@ -930,7 +1013,7 @@ function chatToggle(open = !chatOpen) {
 }
 
 function chatReset() {
-  chatSeen = 0; chatLast = -1; chatInit = false; chatList.innerHTML = '';
+  chatSeen = 0; chatLast = -1; chatInit = false; reactSeen = -1; chatList.innerHTML = '';
   chatBadge(0); chatBtn.hidden = true; chatToggle(false);
 }
 
@@ -947,6 +1030,7 @@ chatBox.querySelector('#chatform').onsubmit = (e) => { e.preventDefault(); chatS
 chatBox.querySelector('#chatquick').onclick = (e) => { const b = e.target.closest('button'); if (b) chatSend(b.textContent); };
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { if (modalEl) closeModal(); else if (chatOpen) chatToggle(false); return; }
+  gameKeys(e);
   if (e.key === 'Tab' && modalEl) { // focus blijft in het venster
     const f = [...modalEl.querySelectorAll('button, [href], input, select')].filter((x) => !x.disabled && x.offsetParent !== null);
     if (!f.length) return;
@@ -955,6 +1039,31 @@ addEventListener('keydown', (e) => {
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   }
 });
+
+// ---------- toetsenbord: ← → kiezen, Enter spelen, 1-4 rij kiezen ----------
+function gameKeys(e) {
+  if (modalEl || e.metaKey || e.ctrlKey || e.altKey || !S || S.phase !== 'game') return;
+  const tag = (e.target && e.target.tagName) || '';
+  if (['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(tag)) return;
+  if (S.gamePhase === 'chooseRow' && S.waitingFor === S.you && /^[1-4]$/.test(e.key)) {
+    e.preventDefault(); buzz(15); send({ t: 'pickRow', row: +e.key - 1 }); return;
+  }
+  if (S.gamePhase !== 'choosing' || S.myChoice !== null) return;
+  const hand = S.hand.filter((c) => c !== S.myChoice);
+  if (!hand.length) return;
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    e.preventDefault();
+    const i = hand.indexOf(selected);
+    selected = hand[i < 0 ? (e.key === 'ArrowLeft' ? hand.length - 1 : 0) : Math.max(0, Math.min(hand.length - 1, i + (e.key === 'ArrowLeft' ? -1 : 1)))];
+    sfx.tick();
+    renderGame();
+    const el = app.querySelector('.hand .card.sel');
+    if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest', inline: 'center' });
+  } else if ((e.key === 'Enter' || e.key === ' ') && selected !== null) {
+    e.preventDefault();
+    playSelected();
+  }
+}
 
 // ---------- vensters: instellingen en uitleg ----------
 let modalEl = null;
@@ -1026,7 +1135,8 @@ function openRules() {
   <div class="rl-title">Koeienkoppen per kaart</div>
   <div class="rl-legend">${legend}</div>
   <p class="muted rl-note">Eindigt op 5 = 2 · eindigt op 0 = 3 · dubbel getal (11, 22…) = 5 · de 55 = 7 · de rest = 1.</p>
-  <p class="muted rl-note"><b>Tip:</b> tik op een kaart in je hand om te zien op welke rij hij valt. Tik nog een keer om hem te spelen.</p>`);
+  <p class="muted rl-note"><b>Tip:</b> tik op een kaart in je hand om te zien op welke rij hij valt (let op de waarschuwing bij de 6e kaart). Tik nog een keer om hem te spelen.</p>
+  ${canHover ? '<p class="muted rl-note"><b>Toetsenbord:</b> ← → kaart kiezen · Enter speelt · bij een te lage kaart kies je de rij met 1–4.</p>' : ''}`);
 }
 
 function shareInvite() {

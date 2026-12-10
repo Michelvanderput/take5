@@ -495,3 +495,27 @@ body.modal-open { overflow: hidden; }
 #conn { position: fixed; top: 58px; left: 50%; transform: translateX(-50%); z-index: 50; max-width: 92vw; padding: 8px 16px; border-radius: 99px; background: rgba(251, 191, 36, .95); color: #3b2a00; font-weight: 600; font-size: .85rem; box-shadow: 0 10px 30px -8px rgba(0, 0, 0, .6); animation: drop .3s ease-out; }
 #conn[hidden] { display: none; }
 :focus-visible { outline: 3px solid #67e8f9; outline-offset: 2px; }
+
+/* ---- voorvertoning van je kaart op het bord ---- */
+.brow.target { transition: border-color .2s, box-shadow .2s; }
+.brow.target.ok { border-color: rgba(52, 211, 153, .85); box-shadow: 0 0 0 3px rgba(52, 211, 153, .18); }
+.brow.target.five { border-color: rgba(251, 191, 36, .9); box-shadow: 0 0 0 3px rgba(251, 191, 36, .2); }
+.brow.target.six, .brow.target.low { border-color: rgba(239, 68, 68, .95); box-shadow: 0 0 0 3px rgba(239, 68, 68, .22); animation: warnPulse 1s ease-in-out infinite; }
+.brow.target.ok .lane { background: var(--acc1); color: #04231a; }
+.brow.target.five .lane { background: var(--warn); color: #3b2a00; }
+.brow.target.six .lane { background: var(--t5); color: #fff; }
+.brow.target.six .tot::before { content: "⚠ pak "; color: #fca5a5; font-weight: 800; }
+@keyframes warnPulse { 50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, .1), 0 0 24px rgba(239, 68, 68, .4); } }
+.card.ghost { opacity: .6; border: 2px dashed rgba(52, 211, 153, .9); box-shadow: none; animation: ghostIn .25s ease-out; }
+.brow.target.five .card.ghost { border-color: rgba(251, 191, 36, .95); }
+@keyframes ghostIn { from { transform: translateY(-10px) scale(.9); opacity: 0; } }
+#codebig { cursor: copy; }
+#codebig:active { transform: scale(.97); }
+
+/* ---- zwevende emoji-reacties ---- */
+.react { position: fixed; z-index: 40; pointer-events: none; font-size: 2.4rem; line-height: 1; transform: translate(-50%, 0); animation: reactUp 2s ease-out forwards; text-shadow: 0 4px 14px rgba(0, 0, 0, .5); }
+@keyframes reactUp {
+  0% { opacity: 0; transform: translate(-50%, 10px) scale(.4); }
+  12% { opacity: 1; transform: translate(-50%, -10px) scale(1.25); }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--sway)), -230px) scale(1); }
+}
