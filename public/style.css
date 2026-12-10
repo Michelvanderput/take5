@@ -519,3 +519,28 @@ body.modal-open { overflow: hidden; }
   12% { opacity: 1; transform: translate(-50%, -10px) scale(1.25); }
   100% { opacity: 0; transform: translate(calc(-50% + var(--sway)), -230px) scale(1); }
 }
+
+/* ---- nieuw startscherm ---- */
+.hero2 { text-align: center; padding: 14px 0 6px; }
+.fan { position: relative; height: clamp(104px, 26vw, 150px); display: flex; justify-content: center; align-items: flex-end; margin-bottom: 4px; }
+.fan-card { --w: clamp(52px, 14vw, 74px); margin: 0 calc(var(--w) * -.16); transform-origin: 50% 120%; transform: rotate(var(--r)) translateY(calc(var(--i) * 0px)); animation: fanBob 4.2s ease-in-out infinite; animation-delay: calc(var(--i) * -0.7s); }
+.fan-card .card { --w: clamp(52px, 14vw, 74px); box-shadow: 0 14px 28px -10px rgba(0, 0, 0, .7); }
+.fan-card:nth-child(3) { z-index: 2; margin-bottom: 8px; }
+@keyframes fanBob { 50% { transform: rotate(calc(var(--r) * 1.25)) translateY(-8px); } }
+.hero2 h1 { display: flex; align-items: center; justify-content: center; gap: .15em; font-size: clamp(3rem, 13vw, 5rem); font-weight: 800; line-height: 1; margin-top: 6px; }
+.hero-cow { width: .8em; height: .8em; color: #f8fafc; filter: drop-shadow(0 6px 14px rgba(52, 211, 153, .5)); }
+.hero2 p { color: var(--muted); margin: 10px auto 0; max-width: 360px; }
+.home-card { max-width: 440px; margin: 16px auto 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.lbl { font-size: .8rem; font-weight: 600; color: var(--muted); margin-bottom: -6px; }
+.name-row { display: flex; align-items: center; gap: 10px; }
+.name-row input { flex: 1; min-width: 0; font-size: 1.1rem; }
+.home-card .field { flex-wrap: nowrap; }
+button.block { width: 100%; }
+.or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: .8rem; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.invited { padding: 10px 12px; border-radius: 12px; background: rgba(52, 211, 153, .16); border: 1px solid rgba(52, 211, 153, .4); text-align: center; }
+.invited b { font: 800 1.1rem Outfit, sans-serif; letter-spacing: .15em; color: #6ee7b7; }
+button.link { background: none; border: 0; box-shadow: none; color: var(--muted); font-weight: 500; padding: 6px; text-decoration: underline; text-underline-offset: 3px; }
+button.link:hover:not(:disabled) { background: none; box-shadow: none; transform: none; color: var(--ink); filter: none; }
+@media (max-height: 700px) { .hero2 p { display: none; } .fan { height: 92px; } .home-card { margin-top: 10px; gap: 9px; } }
+@media (prefers-reduced-motion: reduce) { .fan-card { animation: none; } }

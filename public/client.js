@@ -482,27 +482,30 @@ function render() {
 function renderHome() {
   setMain('home');
   document.documentElement.classList.remove('noscroll');
+  const fan = [[8, -16], [15, -8], [55, 0], [40, 8], [77, 16]]
+    .map(([n, rot], i) => `<div class="fan-card" style="--r:${rot}deg;--i:${i}">${cardHtml(n)}</div>`).join('');
+  const invited = pendingCode.length === 4;
   app.innerHTML = `
-    <section class="hero">
-      <h1><span class="grad-text">Take 5!</span></h1>
-      <p>Het razendsnelle kaartspel waarin je niet de 6e kaart wilt leggen. Speel online met 2 tot 10 vrienden, ieder op het eigen scherm.</p>
+    <section class="hero2">
+      <div class="fan" aria-hidden="true">${fan}</div>
+      <h1><svg class="cow hero-cow"><use href="#cow"/></svg><span class="grad-text">Take 5!</span></h1>
+      <p>Niet de 6e kaart leggen! Speel online met 2 tot 10 vrienden, ieder op het eigen scherm.</p>
     </section>
-    <div class="namebox"><input id="name" placeholder="Jouw naam" maxlength="20" value="${esc(pendingName)}" autocomplete="nickname"></div>
-    <div class="grid2">
-      <div class="panel">
-        <h3>Nieuw spel</h3>
-        <p class="muted">Maak een kamer en deel de code met je vrienden.</p>
-        <button id="create" class="lg">Kamer maken</button>
+    <div class="panel home-card">
+      ${invited ? `<div class="invited">🎉 Je bent uitgenodigd voor kamer <b>${esc(pendingCode)}</b></div>` : ''}
+      <label class="lbl" for="name">Jouw naam</label>
+      <div class="name-row"><span id="homeav" class="avatar" style="--h:${hue(pendingName || 'Speler')}">${esc([...(pendingName || 'S')][0]).toUpperCase()}</span>
+        <input id="name" placeholder="Hoe heet je?" maxlength="20" value="${esc(pendingName)}" autocomplete="nickname"></div>
+      <button id="create" class="lg block ${invited ? 'sec' : ''}">🐮 Kamer maken</button>
+      <div class="or"><span>${invited ? 'of doe mee met de code' : 'of doe mee met een code'}</span></div>
+      <div class="field">
+        <input id="code" placeholder="ABCD" maxlength="4" value="${esc(pendingCode)}" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" inputmode="text" enterkeyhint="go" aria-label="Kamercode" style="text-transform:uppercase;letter-spacing:.25em;text-align:center;font-weight:700">
+        <button id="join" class="lg ${invited ? '' : 'sec'}">Deelnemen</button>
       </div>
-      <div class="panel">
-        <h3>Meedoen</h3>
-        <p class="muted">Heb je een code gekregen? Vul hem hier in.</p>
-        <div class="field">
-          <input id="code" placeholder="ABCD" maxlength="4" value="${esc(pendingCode)}" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" inputmode="text" enterkeyhint="go" aria-label="Kamercode" style="text-transform:uppercase;letter-spacing:.25em;text-align:center;font-weight:700">
-          <button id="join" class="lg">Deelnemen</button>
-        </div>
-      </div>
+      <button class="link" id="home-rules">📖 Hoe werkt het spel?</button>
     </div>`;
+  document.getElementById('home-rules').onclick = openRules;
+  const av = document.getElementById('homeav');
   const name = () => {
     pendingName = document.getElementById('name').value.trim();
     localStorage.setItem('take5name', pendingName);
@@ -516,7 +519,11 @@ function renderHome() {
     codeEl.value = codeEl.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
     pendingCode = codeEl.value;
   };
-  document.getElementById('name').oninput = (e) => { pendingName = e.target.value; };
+  document.getElementById('name').oninput = (e) => {
+    pendingName = e.target.value;
+    av.textContent = ([...(pendingName.trim() || 'S')][0] || 'S').toUpperCase();
+    av.style.setProperty('--h', hue(pendingName.trim() || 'Speler'));
+  };
   // let op: een handler die `false` teruggeeft blokkeert de toets; daarom met accolades en zonder return
   codeEl.onkeydown = (e) => { if (e.key === 'Enter') document.getElementById('join').click(); };
 }
@@ -1204,9 +1211,9 @@ document.addEventListener('visibilitychange', () => {
 
 // ---------- start ----------
 const urlCode = new URLSearchParams(location.search).get('code');
+if (urlCode) pendingCode = urlCode.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); // vóór het tekenen, voor de uitnodigingsbanner
 if (session) {
   send({ t: 'resume' });
 } else {
   render();
-  if (urlCode) { pendingCode = urlCode.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); const c = document.getElementById('code'); if (c) c.value = pendingCode; }
 }
