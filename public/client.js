@@ -1181,7 +1181,11 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ---------- kerstsfeer: sneeuw, lichtjes, kerstbomen en kerstmannen, een rondvliegende slee ----------
-const decoSvg = (id, h, left, flip) => `<svg class="deco" style="--h:${h}px;left:${left}%${flip ? ';transform:scaleX(-1)' : ''}"><use href="#${id}"/></svg>`;
+// Sneeuwgrond met emoji: die zijn professioneel getekend en veel levendiger dan zelfgetekende figuurtjes.
+// [emoji, links%, grootte px, animatie, duur s, vertraging s]
+const GROUND = [['🎁', 3, 26, 'hop', 7, 0.5], ['🎄', 9, 60, 'sway', 5.2, 0], ['🎅', 21, 52, 'wave', 3.6, 0.3], ['🎄', 32, 42, 'sway', 4.6, 1.1], ['⛄', 44, 46, 'wobble', 4.2, 0.7],
+  ['🎁', 56, 28, 'hop', 8, 2.5], ['🎄', 63, 48, 'sway', 5.6, 0.6], ['🎅', 76, 52, 'wave', 3.9, 1.4], ['🎄', 87, 64, 'sway', 5, 0.2], ['🎁', 96, 24, 'hop', 6.5, 3.5]];
+const SPARKLES = [[14, 46, 0], [38, 34, 0.9], [68, 40, 1.6], [90, 52, 0.4]];
 const xm = { cv: null, ctx: null, flakes: [], raf: 0, last: 0, flyTimer: 0 };
 
 function xmasDom() {
@@ -1196,11 +1200,26 @@ function xmasDom() {
   const ground = document.createElement('div');
   ground.id = 'ground';
   ground.setAttribute('aria-hidden', 'true');
-  ground.innerHTML = [[7, 54, 'tree'], [20, 62, 'santa'], [32, 40, 'tree'], [58, 34, 'tree'], [70, 64, 'santa', 1], [84, 52, 'tree'], [93, 38, 'tree']]
-    .map(([l, h, id, flip]) => decoSvg(id, h, l, flip)).join('');
+  ground.innerHTML = GROUND.map(([e, l, s, a, d, dl]) => `<span class="e" style="left:${l}%;--s:${s}px;--a:${a};--d:${d}s;--dl:-${dl}s">${e}</span>`).join('')
+    + SPARKLES.map(([l, y, dl]) => `<span class="sparkle" style="left:${l}%;--y:${y}px;--dl:-${dl}s">✨</span>`).join('');
   document.body.prepend(xm.cv);
   document.body.append(lights);
   app.after(ground); // na #app: zo kan het spelscherm de grond verbergen (#app.game ~ #ground)
+}
+
+let flakeSprite = null;
+function snowSprite() {
+  if (flakeSprite) return flakeSprite;
+  flakeSprite = document.createElement('canvas');
+  flakeSprite.width = flakeSprite.height = 48;
+  const g = flakeSprite.getContext('2d');
+  const grad = g.createRadialGradient(24, 24, 0, 24, 24, 24);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.35, 'rgba(255,255,255,.85)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 48, 48);
+  return flakeSprite;
 }
 
 function snowResize() {
@@ -1208,8 +1227,11 @@ function snowResize() {
   xm.cv.width = innerWidth * dpr;
   xm.cv.height = innerHeight * dpr;
   xm.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const n = Math.round(Math.min(110, Math.max(40, (innerWidth * innerHeight) / 14000)));
-  while (xm.flakes.length < n) xm.flakes.push({ x: Math.random() * innerWidth, y: Math.random() * innerHeight, r: 1 + Math.random() * 2.6, vy: 18 + Math.random() * 38, ph: Math.random() * 6.28, a: 0.35 + Math.random() * 0.5 });
+  const n = Math.round(Math.min(120, Math.max(50, (innerWidth * innerHeight) / 12000)));
+  while (xm.flakes.length < n) {
+    const z = Math.random(); // 0 = ver weg (klein, traag, vaag), 1 = dichtbij (groot, snel, zacht)
+    xm.flakes.push({ x: Math.random() * innerWidth, y: Math.random() * innerHeight, z, r: 2 + z * z * 7, vy: 16 + z * 52, ph: Math.random() * 6.28, a: 0.3 + z * 0.55 });
+  }
   xm.flakes.length = n;
 }
 
@@ -1218,17 +1240,18 @@ function snowTick(t) {
   const dt = Math.min(0.05, (t - (xm.last || t)) / 1000);
   xm.last = t;
   const ctx = xm.ctx;
+  const sp = snowSprite();
+  const wind = Math.sin(t / 5200) * 16 + Math.sin(t / 1700) * 5; // zachte, wisselende wind
   ctx.clearRect(0, 0, innerWidth, innerHeight);
   for (const f of xm.flakes) {
     f.y += f.vy * dt;
-    f.ph += dt * 1.2;
-    f.x += Math.sin(f.ph) * 14 * dt;
-    if (f.y > innerHeight + 6) { f.y = -6; f.x = Math.random() * innerWidth; }
+    f.ph += dt * (0.8 + f.z);
+    f.x += (Math.sin(f.ph) * 12 + wind * (0.4 + f.z)) * dt;
+    if (f.y > innerHeight + 10) { f.y = -10; f.x = Math.random() * innerWidth; }
+    if (f.x > innerWidth + 10) f.x = -10;
+    if (f.x < -10) f.x = innerWidth + 10;
     ctx.globalAlpha = f.a;
-    ctx.fillStyle = '#fff';
-    ctx.beginPath();
-    ctx.arc(f.x, f.y, f.r, 0, 6.2832);
-    ctx.fill();
+    ctx.drawImage(sp, f.x - f.r, f.y - f.r, f.r * 2, f.r * 2);
   }
 }
 

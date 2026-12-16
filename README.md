@@ -17,7 +17,7 @@ npm start   # http://localhost:3000
 
 - **Kaart spelen:** tik of klik op een kaart om hem te kiezen en nogmaals om hem te spelen.
 - **Toetsenbord:** ← → kiezen, Enter speelt, 1–4 kiest een rij bij een te lage kaart.
-- **Kerstsfeer (🎄 aan/uit in ⚙️):** sneeuw, kerstmutsen op alle avatars, een koe met muts, knipperende lichtjes, kerstbomen en kerstmannen op een sneeuwgrond (start en lobby) en af en toe een kerstman met rendieren die door beeld vliegt.
+- **Kerstsfeer (🎄 aan/uit in ⚙️):** zachte sneeuw met diepte, kerstmutsen op alle avatars (elk net anders gekanteld), een koe met muts, lichtjes aan een draad, een sneeuwgrond met bewegende kerstmannen, bomen, sneeuwpop en cadeautjes (start en lobby), sneeuw op de panelen, kaartjes met een zuurstokrand en hulstblaadje, en af en toe een kerstman met rendieren die door beeld vliegt.
 - **Instellingen (⚙️):** geluid, spotkreten, schudden/flitsen, trillen en scherm aan houden; plus de uitleg "Hoe werkt het spel?".
 - **Reacties:** de emoji 😂 😭 👏 🔥 in de chat zweven voor iedereen in beeld.
 - **Verbinding:** valt je verbinding weg, dan zie je een melding en probeert de pagina het vanzelf opnieuw. Op de achtergrond pollt de pagina rustiger, en bij jouw beurt toont het tabblad "🔔 Jouw beurt!".
