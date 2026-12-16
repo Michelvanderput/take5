@@ -19,6 +19,19 @@
 
 **10+ punten:** Boem, bitch! · Hoe dom ben je, dombo?! · Wat kan je wel, kneus?! · Lekker voor je, bitch! · Tantoe Sulletje! · Hoppa bitch! · Fucking loser! · Fucking loser, {n}! · Ongekende {titel}! · Ben je helemaal 100?! · Ik ga stuk! · Ik kom niet meer bij! · Bro... gaat het? · Even allemaal {n} uitlachen!
 
+## Kerstkreten (1 december t/m 6 januari, komen bovenop de gewone kreten)
+**5 punten:** Ho ho ho... pech! · Foutje onder de kerstboom! · Stille nacht... niet voor jou
+
+**6 punten:** Ho ho ho, {n}! · Rudolf lacht je uit · Jingle bells, jingle pech! · Kerstcadeautje voor {n}!
+
+**7 punten:** Stoute-lijstje, {n}! · Jingle bells, {n} pakt de rij! · Dit komt in de kerstkaart, {n}! · Pakje voor {n}: koeienkoppen!
+
+**8 punten:** Rood als Rudolfs neus, {n}! · Zelfs Rudolf kan beter · Kerstman: stoute lijst, {n}! · Gevallen als een kerstbal, {n}!
+
+**9 punten:** Ho ho hoe dom ben je?! · De kerstman schaamt zich voor jou · Rudolf speelt beter, loser! · Kerstbal kapot, {n}!
+
+**10+ punten:** Kerstman: GEEN cadeau voor {n}! · Zelfs de kerstboom lacht om {n} · Kerst is verpest door {n}! · Rudolf pakt jouw cadeaus, bitch! · Jingle bells, jij bent de pineut!
+
 ## Startscherm
 Take 5! · "Het razendsnelle kaartspel waarin je niet de 6e kaart wilt leggen. Speel online met 2 tot 10 vrienden, ieder op het eigen scherm." · Jouw naam · **Nieuw spel**: "Maak een kamer en deel de code met je vrienden." [Kamer maken] · **Meedoen**: "Heb je een code gekregen? Vul hem hier in." ABCD [Deelnemen]
 

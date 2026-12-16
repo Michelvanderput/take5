@@ -249,6 +249,19 @@ const SHOUTS = [
   ['Hoe dom ben je, dombo?!', 'Wat kan je wel, kneus?!', 'Lekker voor je, bitch!', 'Tantoe Sulletje!', 'Boem, bitch!', 'Fucking loser!', 'Loser, bitch!', 'Ben je helemaal 100?!', 'Vraag Claude even om te helpen!', 'Even allemaal {n} uitlachen!'],
   ['Boem, bitch!', 'Hoe dom ben je, dombo?!', 'Wat kan je wel, kneus?!', 'Lekker voor je, bitch!', 'Tantoe Sulletje!', 'Hoppa bitch!', 'Fucking loser!', 'Fucking loser, {n}!', 'Ongekende {titel}!', 'Ben je helemaal 100?!', 'Ik ga stuk!', 'Ik kom niet meer bij!', 'Bro... gaat het?', 'Even allemaal {n} uitlachen!'],
 ];
+// Kerstkreten: in de kerstperiode (1 december t/m 6 januari) komen ze bovenop de gewone kreten.
+// Hangt aan de datum, niet aan de schakelaar, zodat alle spelers bij dezelfde klap dezelfde tekst zien.
+const XMAS_SHOUTS = [
+  [],
+  ['Ho ho ho... pech!', 'Foutje onder de kerstboom!', 'Stille nacht... niet voor jou'],
+  ['Ho ho ho, {n}!', 'Rudolf lacht je uit', 'Jingle bells, jingle pech!', 'Kerstcadeautje voor {n}!'],
+  ['Stoute-lijstje, {n}!', 'Jingle bells, {n} pakt de rij!', 'Dit komt in de kerstkaart, {n}!', 'Pakje voor {n}: koeienkoppen!'],
+  ['Rood als Rudolfs neus, {n}!', 'Zelfs Rudolf kan beter', 'Kerstman: stoute lijst, {n}!', 'Gevallen als een kerstbal, {n}!'],
+  ['Ho ho hoe dom ben je?!', 'De kerstman schaamt zich voor jou', 'Rudolf speelt beter, loser!', 'Kerstbal kapot, {n}!'],
+  ['Kerstman: GEEN cadeau voor {n}!', 'Zelfs de kerstboom lacht om {n}', 'Kerst is verpest door {n}!', 'Rudolf pakt jouw cadeaus, bitch!', 'Jingle bells, jij bent de pineut!'],
+];
+let inKerst = () => { const d = new Date(); return d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6); };
+
 // Titels voor {titel} (voor iedereen dezelfde, via de gedeelde seed)
 const TITELS = ['sukkel', 'dombo', 'kneus', 'loser', 'bitch'];
 // Voorspelbaar 'toeval': dezelfde seed geeft bij elke speler dezelfde tekst, kanteling, vonken en schudbeweging.
@@ -314,7 +327,7 @@ function impact(L, rect, who = '', seed = 0, kind = '') {
   // schreeuw (altijd maar één tegelijk). Eigen toeval, zodat iedereen dezelfde tekst ziet ook als effecten uit staan.
   const rs = seeded(seed * 40503 + 99);
   document.querySelectorAll('.shout').forEach((e) => e.remove());
-  const pool = SHOUTS[L];
+  const pool = inKerst() ? SHOUTS[L].concat(XMAS_SHOUTS[L]) : SHOUTS[L];
   let txt = pool[(rs() * pool.length) | 0].replace('{n}', who || 'jij').replace('{naam}', who || 'jij');
   txt = txt.replace('{titel}', TITELS[(rs() * TITELS.length) | 0]);
   if (L >= 4) txt = txt.toUpperCase();
