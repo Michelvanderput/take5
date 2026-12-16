@@ -630,3 +630,8 @@ html.xmas .players.many { padding-top: 10px; }
 .avopt:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 @media (max-width: 420px) { .avpick { gap: 6px; } .avopt .avatar { width: 36px; height: 36px; } }
 #homeav { display: contents; }
+/* startscherm: grotere avatars, makkelijk te zien en aan te tikken */
+#homepick .avpick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; justify-items: center; margin: 10px 0 14px; }
+#homepick .avopt .avatar { width: 64px; height: 64px; font-size: 1.6rem; }
+@media (min-width: 560px) { #homepick .avpick { grid-template-columns: repeat(7, 1fr); } #homepick .avopt .avatar { width: 58px; height: 58px; } }
+#homeav .avatar { width: 56px; height: 56px; font-size: 1.4rem; }
