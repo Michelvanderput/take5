@@ -649,3 +649,7 @@ html.xmas .players.many { padding-top: 10px; }
 #homepick .avpick { grid-template-columns: repeat(4, minmax(0, 1fr)); justify-content: stretch; padding: 4px 6px; gap: 10px 6px; box-sizing: border-box; }
 #homepick .avopt .avatar { width: min(64px, 18vw); height: min(64px, 18vw); }
 @media (min-width: 560px) { #homepick .avpick { grid-template-columns: repeat(7, minmax(0, 1fr)); } #homepick .avopt .avatar { width: 58px; height: 58px; } }
+/* startscherm: vaste avatargrootte, het raster past zich aan de breedte van de kaart aan */
+#homepick .avpick { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 10px 4px; justify-items: center; padding: 4px; }
+#homepick .avopt .avatar, #homepick .avopt .avatar.img { width: 56px; height: 56px; }
+@media (min-width: 560px) { #homepick .avpick { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); } #homepick .avopt .avatar { width: 56px; height: 56px; } }
