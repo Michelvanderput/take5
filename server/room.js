@@ -14,7 +14,7 @@ const PRESENCE_MS = 12000;
 const CHAT_GAP = 600; // ms tussen twee berichten van dezelfde speler
 const CHAT_KEEP = 50; // bewaarde berichten per kamer
 // Na het nemen van een rij heeft de animatie meer tijd nodig: hoe meer punten, hoe dramatischer.
-const takeMs = (pts) => Math.round(T.STEP * (pts < 5 ? 1.5 : 1.7 + (Math.min(pts, 10) - 5) * 0.09));
+const takeMs = (pts) => Math.round(T.STEP * (pts < 5 ? 1.9 : 2.0 + (Math.min(pts, 10) - 5) * 0.08));
 const BOT_NAMES = ['Koe Klaas', 'Bella', 'Dolly', 'Muu-ke', 'Gerda', 'Stier Piet', 'Lotte', 'Daisy', 'Henk'];
 
 const hydrate = (d) => Object.assign(Object.create(Game.prototype), d, { rng: Math.random });

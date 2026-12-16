@@ -38,6 +38,9 @@ Tussenstand · na ronde x · schoon! 🎉 · meeste koeien · +x · Volgende ron
 ## Einde spel
 🏆 {naam} wint! (of "A & B wint!") · ranglijst · Nog een keer ↺ · Wachten op de host…
 
+## Instellingen (⚙️)
+Kerstsfeer · Geluid · Spotkreten · Schudden en flitsen · Trillen · Scherm aan houden · 📖 Hoe werkt het spel? · 🔗 Nodig iemand uit
+
 ## Chat
 Chat · Nog geen berichten. Zeg iets liefs (of niet) 😏 · Typ een bericht… · Stuur · Snelle reacties: 😂 😭 👏 🔥 Boem! Sukkel 😅 GG
 

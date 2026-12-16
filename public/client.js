@@ -13,7 +13,7 @@ let pendingCode = '';
 // Voorkeuren (blijven bewaard op dit apparaat)
 const prefs = (() => {
   const KEY = 'take5prefs';
-  const p = { sound: true, shouts: true, fx: true, vibrate: true, wake: true };
+  const p = { xmas: true, sound: true, shouts: true, fx: true, vibrate: true, wake: true };
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (saved) Object.assign(p, saved);
@@ -400,7 +400,7 @@ function confetti(seed = 1) {
   document.body.appendChild(cv);
   const x = cv.getContext('2d');
   x.scale(dpr, dpr);
-  const cols = ['#34d399', '#22d3ee', '#fbbf24', '#ef4444', '#a855f7', '#ffffff'];
+  const cols = prefs.xmas ? ['#ef4444', '#22c55e', '#ffffff', '#fbbf24', '#dc2626'] : ['#34d399', '#22d3ee', '#fbbf24', '#ef4444', '#a855f7', '#ffffff'];
   const ps = Array.from({ length: 160 }, () => ({
     x: innerWidth / 2 + (rnd() - 0.5) * 200, y: innerHeight * 0.55, vx: (rnd() - 0.5) * 16,
     vy: -rnd() * 18 - 6, w: 6 + rnd() * 6, h: 4 + rnd() * 5, r: rnd() * 6, vr: (rnd() - 0.5) * 0.4,
@@ -456,7 +456,7 @@ function renderHome() {
   app.innerHTML = `
     <section class="hero2">
       <div class="fan" aria-hidden="true">${fan}</div>
-      <h1><svg class="cow hero-cow"><use href="#cow"/></svg><span class="grad-text">Take 5!</span></h1>
+      <h1><span class="cow-wrap"><svg class="cow hero-cow"><use href="#cow"/></svg></span><span class="grad-text">Take 5!</span></h1>
       <p>Niet de 6e kaart leggen! Speel online met 2 tot 10 vrienden, ieder op het eigen scherm.</p>
     </section>
     <div class="panel home-card">
@@ -811,7 +811,7 @@ function renderGame() {
           // valt van hoog, klap, dan pas gaat de rij naar de speler; alles schaalt met de punten
           const L = lvlOf(ev.points);
           const k = strength(L);
-          const dur = 560 + 45 * k;
+          const dur = 760 + 70 * k; // de kaart valt rustiger op de rij als er punten gepakt worden (spanning)
           fly(ghost, from, target, {
             sel, dur, slam: k, z: 32, lift: -(30 + k * 24), rot: -6 - k * 3,
             onland: (el) => impact(L, (el || target).getBoundingClientRect(), name(ev.playerId), ev.seq * 31 + ev.card, ev.type),
@@ -1054,6 +1054,7 @@ function closeModal() {
 }
 
 const TOGGLES = [
+  ['xmas', '🎄', 'Kerstsfeer', 'Sneeuw, kerstmutsen, lichtjes en een rondvliegende kerstman'],
   ['sound', '🔊', 'Geluid', 'Klappen, omdraaien en de fanfare'],
   ['shouts', '🗣️', 'Spotkreten', 'De brutale teksten bij een zware klap'],
   ['fx', '💥', 'Schudden en flitsen', 'Schermschudden, rode flits en vonken'],
@@ -1077,6 +1078,7 @@ function openSettings() {
       if (k === 'sound' && prefs.sound) sfx.tick();
       if (k === 'vibrate' && prefs.vibrate) buzz(30);
       if (k === 'wake') wakeSync();
+      if (k === 'xmas') xmasSync();
     }));
     m.querySelector('#set-rules').onclick = openRules;
     const sh = m.querySelector('#set-share');
@@ -1165,7 +1167,97 @@ document.addEventListener('visibilitychange', () => {
   titleSync();
 });
 
+// ---------- kerstsfeer: sneeuw, lichtjes, kerstbomen en kerstmannen, een rondvliegende slee ----------
+const decoSvg = (id, h, left, flip) => `<svg class="deco" style="--h:${h}px;left:${left}%${flip ? ';transform:scaleX(-1)' : ''}"><use href="#${id}"/></svg>`;
+const xm = { cv: null, ctx: null, flakes: [], raf: 0, last: 0, flyTimer: 0 };
+
+function xmasDom() {
+  if (xm.cv) return;
+  xm.cv = document.createElement('canvas');
+  xm.cv.id = 'snow';
+  xm.cv.setAttribute('aria-hidden', 'true');
+  xm.ctx = xm.cv.getContext('2d');
+  const lights = document.createElement('div');
+  lights.id = 'lights';
+  lights.setAttribute('aria-hidden', 'true');
+  const ground = document.createElement('div');
+  ground.id = 'ground';
+  ground.setAttribute('aria-hidden', 'true');
+  ground.innerHTML = [[7, 54, 'tree'], [20, 62, 'santa'], [32, 40, 'tree'], [58, 34, 'tree'], [70, 64, 'santa', 1], [84, 52, 'tree'], [93, 38, 'tree']]
+    .map(([l, h, id, flip]) => decoSvg(id, h, l, flip)).join('');
+  document.body.prepend(xm.cv);
+  document.body.append(lights);
+  app.after(ground); // na #app: zo kan het spelscherm de grond verbergen (#app.game ~ #ground)
+}
+
+function snowResize() {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  xm.cv.width = innerWidth * dpr;
+  xm.cv.height = innerHeight * dpr;
+  xm.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const n = Math.round(Math.min(110, Math.max(40, (innerWidth * innerHeight) / 14000)));
+  while (xm.flakes.length < n) xm.flakes.push({ x: Math.random() * innerWidth, y: Math.random() * innerHeight, r: 1 + Math.random() * 2.6, vy: 18 + Math.random() * 38, ph: Math.random() * 6.28, a: 0.35 + Math.random() * 0.5 });
+  xm.flakes.length = n;
+}
+
+function snowTick(t) {
+  xm.raf = requestAnimationFrame(snowTick);
+  const dt = Math.min(0.05, (t - (xm.last || t)) / 1000);
+  xm.last = t;
+  const ctx = xm.ctx;
+  ctx.clearRect(0, 0, innerWidth, innerHeight);
+  for (const f of xm.flakes) {
+    f.y += f.vy * dt;
+    f.ph += dt * 1.2;
+    f.x += Math.sin(f.ph) * 14 * dt;
+    if (f.y > innerHeight + 6) { f.y = -6; f.x = Math.random() * innerWidth; }
+    ctx.globalAlpha = f.a;
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(f.x, f.y, f.r, 0, 6.2832);
+    ctx.fill();
+  }
+}
+
+function snowStart() {
+  if (xm.raf || reduced() || document.hidden) return;
+  snowResize();
+  xm.last = 0;
+  xm.raf = requestAnimationFrame(snowTick);
+}
+function snowStop() {
+  cancelAnimationFrame(xm.raf);
+  xm.raf = 0;
+  if (xm.ctx) xm.ctx.clearRect(0, 0, innerWidth, innerHeight);
+}
+
+/** Af en toe vliegt de kerstman met zijn rendieren door het scherm. */
+function santaFly() {
+  if (!prefs.xmas || document.hidden || reduced()) return;
+  const el = document.createElement('div');
+  el.className = 'santa-fly';
+  el.setAttribute('aria-hidden', 'true');
+  el.style.top = 10 + Math.random() * 14 + '%';
+  el.innerHTML = '<span class="sf-deer">🦌</span><span class="sf-deer">🦌</span><span class="sf-sled">🛷<i>🎅</i></span>';
+  document.body.appendChild(el);
+  el.addEventListener('animationend', () => el.remove());
+}
+function santaSchedule(first) {
+  clearTimeout(xm.flyTimer);
+  if (!prefs.xmas) return;
+  xm.flyTimer = setTimeout(() => { santaFly(); santaSchedule(false); }, first ? 9000 : 50000 + Math.random() * 50000);
+}
+
+function xmasSync() {
+  const on = !!prefs.xmas;
+  document.documentElement.classList.toggle('xmas', on);
+  if (on) { xmasDom(); snowStart(); santaSchedule(!xm.flyTimer); } else { snowStop(); clearTimeout(xm.flyTimer); xm.flyTimer = 0; }
+}
+addEventListener('resize', () => { if (xm.raf) snowResize(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) snowStop(); else if (prefs.xmas) snowStart(); });
+
 // ---------- start ----------
+xmasSync();
 const urlCode = new URLSearchParams(location.search).get('code');
 if (urlCode) pendingCode = urlCode.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); // vóór het tekenen, voor de uitnodigingsbanner
 if (session) {
