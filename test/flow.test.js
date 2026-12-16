@@ -260,8 +260,27 @@ test('heel spel tot het einde, dan nog een keer (rematch)', async () => {
   await w.must(host, { t: 'rematch' });
   s = await w.state(host);
   assert.equal(s.phase, 'lobby');
-  assert.ok(s.players.filter((p) => !p.bot).every((p) => !p.ready));
+  assert.ok(s.players.filter((p) => !p.bot).every((p) => p.ready), 'wie er nog is staat meteen ready');
+  await w.must(host, { t: 'start' }); // één klik: revanche begint
+  assert.equal((await w.state(host)).phase, 'game');
 });
+
+test('avatars: kiezen, wisselen, ongeldig, en weggegane spelers verdwijnen bij revanche', async () => {
+  const w = world();
+  const r = await w.must(null, { t: 'create', name: 'Anna', avatar: 3 });
+  const host = { code: r.code, token: r.token, id: r.id };
+  const bob = await w.must(null, { t: 'join', code: host.code, name: 'Bob', avatar: 99 });
+  const b = { code: host.code, token: bob.token, id: bob.id };
+  let s = await w.state(host);
+  assert.deepEqual(s.players.map((p) => p.avatar), [3, 0]); // 99 bestaat niet: geen avatar
+  await w.must(b, { t: 'avatar', v: 6 });
+  await w.must(b, { t: 'avatar', v: '<x>' });
+  assert.equal((await w.state(host)).players[1].avatar, 0);
+  await w.must(b, { t: 'avatar', v: 5 });
+  assert.equal((await w.state(host)).players[1].avatar, 5);
+  assert.equal((await w.state(host)).players[0].avatar, 3);
+});
+
 
 test('chat', async () => {
   const w = world();

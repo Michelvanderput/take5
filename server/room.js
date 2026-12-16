@@ -19,6 +19,8 @@ const BOT_NAMES = ['Koe Klaas', 'Bella', 'Dolly', 'Muu-ke', 'Gerda', 'Stier Piet
 
 const hydrate = (d) => Object.assign(Object.create(Game.prototype), d, { rng: Math.random });
 const cleanName = (n) => String(n || '').replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 20) || 'Speler';
+const AVATARS = 6; // plaatjes in public/avatars/1..6.webp
+const cleanAvatar = (v) => (Number.isInteger(v) && v >= 1 && v <= AVATARS ? v : 0);
 const connected = (s, m, ctx) => m.bot || (ctx.seen[m.id] && ctx.now - ctx.seen[m.id] < PRESENCE_MS);
 const isAuto = (s, id, ctx) => {
   const m = s.members.find((x) => x.id === id);
@@ -34,8 +36,8 @@ const schedule = (s, now, ms, action) => {
   s.nextAction = action;
 };
 
-function newRoom(code, hostName) {
-  const m = { id: crypto.randomUUID(), token: crypto.randomUUID(), name: cleanName(hostName), bot: false };
+function newRoom(code, hostName, avatar) {
+  const m = { id: crypto.randomUUID(), token: crypto.randomUUID(), name: cleanName(hostName), bot: false, avatar: cleanAvatar(avatar) };
   return {
     state: { code, version: 0, hostId: m.id, members: [m], chat: [], chatSeq: 0, botLevel: 'normal', phase: 'lobby', targetScore: 66, game: null, nextAt: null, nextAction: null },
     member: m,
@@ -111,7 +113,7 @@ function view(s, forId, ctx) {
   const players = s.members.map((m) => {
     const gp = g && g.player(m.id);
     return {
-      id: m.id, name: m.name, bot: m.bot, connected: !!connected(s, m, ctx), ready: !!(m.bot || m.ready),
+      id: m.id, name: m.name, bot: m.bot, avatar: m.avatar || 0, connected: !!connected(s, m, ctx), ready: !!(m.bot || m.ready),
       score: gp ? gp.score : 0,
       roundPoints: gp ? sumPoints(gp.pile) : 0,
       handCount: gp ? gp.hand.length : 0,
@@ -155,6 +157,9 @@ function apply(s, me, body, ctx) {
       if (s.chat.length > CHAT_KEEP) s.chat = s.chat.slice(-CHAT_KEEP);
       return;
     }
+    case 'avatar':
+      me.avatar = cleanAvatar(body.v);
+      return;
     case 'addBot': {
       host();
       if (s.phase !== 'lobby') throw new Error('Spel is al gestart');
@@ -219,11 +224,13 @@ function apply(s, me, body, ctx) {
       s.game = null;
       s.phase = 'lobby';
       s.nextAt = s.nextAction = null;
-      s.members.forEach((m) => { m.ready = false; });
+      s.members = s.members.filter((m) => !m.left); // wie halverwege wegging, doet niet mee
+      // wie nog meekijkt staat meteen op ready: de host hoeft alleen nog op Start te drukken
+      s.members.forEach((m) => { m.ready = !m.bot && !!connected(s, m, ctx); });
       return;
     case 'leave': {
       if (s.phase === 'lobby') s.members = s.members.filter((x) => x !== me);
-      else me.bot = true; // een bot neemt het over
+      else { me.bot = true; me.left = true; } // een bot neemt het over
       if (s.hostId === me.id) {
         const next = s.members.find((x) => !x.bot);
         if (next) s.hostId = next.id;
@@ -235,4 +242,4 @@ function apply(s, me, body, ctx) {
   }
 }
 
-module.exports = { newRoom, apply, tick, view, hydrate, cleanName, T };
+module.exports = { newRoom, apply, tick, view, hydrate, cleanName, cleanAvatar, T };

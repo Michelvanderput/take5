@@ -8,6 +8,9 @@ let lastSeq = 0;
 let session = null;
 try { session = JSON.parse(localStorage.getItem('take5') || 'null'); } catch {}
 let pendingName = localStorage.getItem('take5name') || '';
+let pendingAv = 0; // gekozen avatar (1-6), 0 = letter
+try { pendingAv = +localStorage.getItem('take5avatar') || 0; } catch {}
+const AVATARS = 6;
 let pendingCode = '';
 let pendingOwn = ''; // zelfgekozen code bij 'kamer maken'
 let inviteCode = ''; // code uit een uitnodigingslink
@@ -442,7 +445,13 @@ const canHover = matchMedia('(hover: hover)').matches;
 // ---------- rendering ----------
 const cowSvg = (n = 1) => '<svg class="cow"><use href="#cow"/></svg>'.repeat(n);
 const hue = (s) => [...String(s)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 360, 7);
-const avatar = (name) => `<span class="avatar" style="--h:${hue(name)}">${esc([...name][0] || '?').toUpperCase()}</span>`;
+const avatar = (name, img = 0, extra = '') => img
+  ? `<span class="avatar img" style="background-image:url(/avatars/${img}.webp)" role="img" aria-label="${esc(name)}">${extra}</span>`
+  : `<span class="avatar" style="--h:${hue(name)}">${esc([...name][0] || '?').toUpperCase()}${extra}</span>`;
+/** Keuzerij: letter (0) of een van de plaatjes. */
+const avPicker = (cur, name) => `<div class="avpick" role="radiogroup" aria-label="Kies je avatar">${[0, ...Array.from({ length: AVATARS }, (_, i) => i + 1)].map((n) =>
+  `<button type="button" class="avopt ${n === cur ? 'on' : ''}" data-av="${n}" role="radio" aria-checked="${n === cur}" aria-label="${n ? 'Avatar ' + n : 'Alleen je letter'}">${avatar(name || 'Speler', n)}</button>`).join('')}</div>`;
+function saveAv(n) { pendingAv = n; try { localStorage.setItem('take5avatar', n); } catch {} }
 
 function cardHtml(n, cls = '') {
   const p = points(n);
@@ -482,9 +491,10 @@ function renderHome() {
       ${invited ? `<div class="invited">🎉 Je bent uitgenodigd voor kamer <b>${esc(inviteCode)}</b></div>` : ''}
       ${oldSession ? `<div class="oldroom">Je zit nog in kamer <b>${esc(oldSession.code)}</b> <button class="link" id="back-old">Terug naar die kamer</button></div>` : ''}
       <label class="lbl" for="name">Jouw naam</label>
-      <div class="name-row"><span id="homeav" class="avatar" style="--h:${hue(pendingName || 'Speler')}">${esc([...(pendingName || 'S')][0]).toUpperCase()}</span>
+      <div class="name-row"><span id="homeav">${avatar(pendingName || 'Speler', pendingAv)}</span>
         <input id="name" placeholder="Hoe heet je?" maxlength="20" value="${esc(pendingName)}" autocomplete="nickname"></div>
-      <button id="create" class="lg block ${invited ? 'sec' : ''}">🐮 Kamer maken</button>
+      <div id="homepick">${avPicker(pendingAv, pendingName)}</div>
+      <button id="create" class="lg block ${invited ? 'sec' : ''}">${cowSvg()} Kamer maken</button>
       <button class="link" id="own-toggle" aria-expanded="${!!pendingOwn}">✏️ Eigen kamercode kiezen</button>
       <div id="own-wrap" ${pendingOwn ? '' : 'hidden'}><input id="owncode" placeholder="Bijv. FAMILIE of KERST2026" maxlength="10" value="${esc(pendingOwn)}" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" aria-label="Eigen kamercode (3 tot 10 letters of cijfers)" style="text-transform:uppercase;letter-spacing:.15em;text-align:center;font-weight:700"><small class="muted">3 tot 10 letters of cijfers. Laat leeg voor een willekeurige code.</small></div>
       <div class="or"><span>${invited ? 'of doe mee met de code' : 'of doe mee met een code'}</span></div>
@@ -495,7 +505,11 @@ function renderHome() {
       <button class="link" id="home-rules">📖 Hoe werkt het spel?</button>
     </div>`;
   document.getElementById('home-rules').onclick = openRules;
-  const av = document.getElementById('homeav');
+  const paintHomeAv = () => {
+    const nm = pendingName.trim() || 'Speler';
+    document.getElementById('homeav').innerHTML = avatar(nm, pendingAv);
+    document.getElementById('homepick').innerHTML = avPicker(pendingAv, nm);
+  };
   const name = () => {
     pendingName = document.getElementById('name').value.trim();
     localStorage.setItem('take5name', pendingName);
@@ -513,11 +527,11 @@ function renderHome() {
     pendingOwn = own.value;
   };
   own.onkeydown = (e) => { if (e.key === 'Enter') document.getElementById('create').click(); };
-  document.getElementById('create').onclick = () => send({ t: 'create', name: name(), code: own.value.trim() });
+  document.getElementById('create').onclick = () => send({ t: 'create', name: name(), avatar: pendingAv, code: own.value.trim() });
   const back = document.getElementById('back-old');
   if (back) back.onclick = () => { session = oldSession; oldSession = null; send({ t: 'resume' }); };
   document.getElementById('join').onclick = () =>
-    send({ t: 'join', name: name(), code: document.getElementById('code').value });
+    send({ t: 'join', name: name(), avatar: pendingAv, code: document.getElementById('code').value });
   const codeEl = document.getElementById('code');
   codeEl.oninput = () => {
     codeEl.value = codeEl.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -525,8 +539,13 @@ function renderHome() {
   };
   document.getElementById('name').oninput = (e) => {
     pendingName = e.target.value;
-    av.textContent = ([...(pendingName.trim() || 'S')][0] || 'S').toUpperCase();
-    av.style.setProperty('--h', hue(pendingName.trim() || 'Speler'));
+    paintHomeAv();
+  };
+  document.getElementById('homepick').onclick = (e) => {
+    const b = e.target.closest('[data-av]');
+    if (!b) return;
+    saveAv(+b.dataset.av);
+    paintHomeAv();
   };
   // let op: een handler die `false` teruggeeft blokkeert de toets; daarom met accolades en zonder return
   codeEl.onkeydown = (e) => { if (e.key === 'Enter') document.getElementById('join').click(); };
@@ -569,7 +588,7 @@ function playersHtml(waiting) {
     const pct = Math.min(100, Math.round((totals[i] / S.targetScore) * 100));
     const leads = worst > best && totals[i] === best; // kroon: laagste stand (alleen als er verschil is)
     return `<div class="pl ${p.id === S.you ? 'me' : ''} ${p.connected ? '' : 'off'} ${leads ? 'lead' : ''}" data-pid="${p.id}">
-      <span class="avatar" style="--h:${hue(p.name)}">${esc([...p.name][0] || '?').toUpperCase()}${dot}</span>
+      ${avatar(p.name, p.avatar, dot)}
       <span class="nm">${p.bot ? '<span class="bot-ic">🤖 </span>' : ''}${esc(p.name)}${leads ? ` <span class="crown ${changed ? 'new' : ''}">👑</span>` : ''}</span>
       <span class="sc"><b data-pid="${p.id}" data-score="${p.score}">${p.score}</b>${p.roundPoints && S.gamePhase !== 'roundEnd' && S.gamePhase !== 'gameOver' ? ` <span style="color:var(--t5)">+${p.roundPoints}</span>` : ''} ${cowSvg()}</span>
       <span class="bar"><i class="${pct >= 75 ? 'hi' : ''}" style="width:${pct}%"></i></span></div>`;
@@ -600,12 +619,15 @@ function renderLobby() {
           <select id="botlevel">${[['easy', 'Makkelijk'], ['normal', 'Normaal'], ['hard', 'Slim']].map(([v, l]) => `<option value="${v}" ${v === S.botLevel ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
           <button class="sec sm" id="bot">+ Bot</button></span>` : S.players.some((p) => p.bot) ? `<span class="tag" style="margin-left:auto">🤖 ${{ easy: 'Makkelijk', normal: 'Normaal', hard: 'Slim' }[S.botLevel] || 'Normaal'}</span>` : ''}</div>
       <div class="plist">${S.players.map((p) => `<div class="pcard ${p.id === S.you ? 'me' : ''} ${p.ready ? 'ready' : ''}">
-        ${avatar(p.name)}
+        ${avatar(p.name, p.avatar)}
         <div class="pinfo">
           <div class="pname" title="${esc(p.name)}">${esc(p.name)}</div>
           <div class="ptags">${p.id === S.hostId ? '<span class="tag host">👑 Host</span>' : ''}${p.bot ? '<span class="tag">🤖 Bot</span>' : ''}${p.id === S.you ? '<span class="tag you">Jij</span>' : ''}<span class="rdy ${p.ready ? 'on' : ''}">${p.ready ? '✓ Ready' : 'Wacht…'}</span></div>
         </div>
         ${host && p.id !== S.you ? `<button class="sec sm kick" data-kick="${p.id}" title="Verwijder ${esc(p.name)} uit de kamer" aria-label="Verwijder ${esc(p.name)}">✕</button>` : ''}</div>`).join('')}</div>
+    </div>
+    <div class="panel">
+      <div class="lbl">Jouw gezicht</div>${avPicker(me.avatar || 0, me.name)}
     </div>
     <div class="panel">
       <div class="row-flex">
@@ -626,6 +648,13 @@ function renderLobby() {
   cb.onclick = copyCode;
   cb.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); copyCode(); } };
   document.getElementById('leave').onclick = () => send({ t: 'leave' });
+  app.querySelector('.avpick').onclick = (e) => {
+    const b = e.target.closest('[data-av]');
+    if (!b) return;
+    saveAv(+b.dataset.av);
+    sfx.tick();
+    send({ t: 'avatar', v: +b.dataset.av });
+  };
   document.getElementById('ready').onclick = () => { sfx.tick(); buzz(10); send({ t: 'ready', v: !me.ready }); };
   if (host) {
     document.getElementById('bot').onclick = () => send({ t: 'addBot' });
@@ -771,9 +800,9 @@ function renderGame() {
     const rank = S.players.slice().sort((a, b) => a.score - b.score);
     const awards = awardsFor(S.players);
     over = `<div class="panel" style="margin-top:14px"><h2 class="grad-text" style="font-size:1.8rem">🏆 ${S.winners.map((id) => esc(name(id))).join(' & ')} wint!</h2>
-      <div class="podium">${rank.map((p, i) => `<div class="prow ${S.winners.includes(p.id) ? 'win' : ''}"><span class="rk">${i + 1}</span>${avatar(p.name)}<span class="nm">${esc(p.name)}</span><span class="pts">${p.score} ${cowSvg()}</span></div>`).join('')}</div>
+      <div class="podium">${rank.map((p, i) => `<div class="prow ${S.winners.includes(p.id) ? 'win' : ''}"><span class="rk">${i + 1}</span>${avatar(p.name, p.avatar)}<span class="nm">${esc(p.name)}</span><span class="pts">${p.score} ${cowSvg()}</span></div>`).join('')}</div>
       ${awards.length ? `<div class="rl-title">Prijzen</div><div class="awards">${awards.map((a, i) => `<div class="award" style="--i:${i}"><span class="aw-ic">${a.icon}</span><span class="aw-t">${a.title}</span><b class="aw-n">${a.names.map(esc).join(' & ')}</b><small>${a.detail}</small></div>`).join('')}</div>` : ''}
-      ${S.hostId === S.you ? '<button id="rematch" class="lg">Nog een keer ↺</button>' : '<p class="muted">Wachten op de host…</p>'}</div>`;
+      ${S.hostId === S.you ? '<button id="rematch" class="lg">Revanche! ↺</button><p class="muted" style="margin:8px 0 0">Zelfde groep, meteen opnieuw. Wie er nog is staat al op ready.</p>' : '<p class="muted">Wachten op de host…</p>'}</div>`;
   }
 
   // tussenstand tijdens de pauze tussen twee rondes
@@ -791,7 +820,7 @@ function renderGame() {
         const tag = p.roundPoints === 0 ? '<span class="rs-tag good">schoon! 🎉</span>'
           : p.roundPoints === worst && worst > 0 ? '<span class="rs-tag bad">meeste koeien</span>' : '';
         return `<div class="rs-row ${i === 0 ? 'lead' : ''} ${p.id === S.you ? 'me' : ''}" style="--i:${i}">
-          <span class="rk">${i === 0 ? '👑' : i + 1}</span>${avatar(p.name)}
+          <span class="rk">${i === 0 ? '👑' : i + 1}</span>${avatar(p.name, p.avatar)}
           <span class="nm">${esc(p.name)}${tag}</span>
           <span class="add ${p.roundPoints ? '' : 'zero'}">+${p.roundPoints}</span>
           <b class="tot" data-from="${freshRoundEnd ? before : p.score}" data-to="${p.score}">${freshRoundEnd ? before : p.score}</b>
@@ -1168,7 +1197,7 @@ function openRules() {
   const legend = [[1, '1 koe'], [15, '2 koeien'], [20, '3 koeien'], [33, '5 koeien'], [55, '7 koeien']]
     .map(([n, t]) => `<div class="rl-card">${cardHtml(n, 'sm').replace('<div class="card', '<div style="--w:46px" class="card')}<small>${t}</small></div>`).join('');
   openModal('Hoe werkt het spel?', `<ol class="rules">
-    <li><b>Doel:</b> zo weinig mogelijk koeienkoppen 🐮 pakken. Wie het laagst staat als iemand de eindscore haalt, wint.</li>
+    <li><b>Doel:</b> zo weinig mogelijk koeienkoppen ${cowSvg()} pakken. Wie het laagst staat als iemand de eindscore haalt, wint.</li>
     <li><b>Elke beurt</b> kies je <i>geheim</i> één kaart. Als iedereen gekozen heeft, worden alle kaarten omgedraaid en van <b>laag naar hoog</b> neergelegd.</li>
     <li>Een kaart gaat op de rij waarvan de <b>laatste kaart het dichtstbij en lager</b> is dan jouw kaart.</li>
     <li><b>De zesde kaart:</b> leg jij de zesde kaart in een rij? Dan pak je de 5 kaarten en jouw kaart begint de rij opnieuw. Au!</li>

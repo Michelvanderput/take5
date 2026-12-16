@@ -624,3 +624,15 @@ html.xmas .players.many { padding-top: 10px; }
 .oldroom { padding: 9px 12px; border-radius: 12px; background: rgba(251, 191, 36, .14); border: 1px solid rgba(251, 191, 36, .4); text-align: center; font-size: .9rem; }
 .oldroom b { font-family: Outfit, sans-serif; letter-spacing: .12em; }
 .oldroom button.link { display: block; margin: 2px auto 0; color: #fcd34d; }
+
+/* avatars: plaatjes of letter */
+.avatar.img { background-color: #f3ece2; background-size: cover; background-position: center; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .22), 0 2px 8px rgba(0, 0, 0, .3); font-size: 0; }
+.avpick { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 4px; }
+.avopt { padding: 0; border: 2px solid transparent; background: none; border-radius: 50%; line-height: 0; cursor: pointer; transition: transform .15s, border-color .15s; }
+.avopt .avatar { width: 40px; height: 40px; font-size: 1rem; pointer-events: none; }
+.avopt .avatar.img { font-size: 0; }
+.avopt:hover { transform: scale(1.08); }
+.avopt.on { border-color: var(--ok, #34d399); box-shadow: 0 0 0 3px rgba(52, 211, 153, .3); }
+.avopt:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+@media (max-width: 420px) { .avpick { gap: 6px; } .avopt .avatar { width: 36px; height: 36px; } }
+#homeav { display: contents; }

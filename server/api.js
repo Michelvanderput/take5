@@ -1,14 +1,14 @@
 'use strict';
 const crypto = require('crypto');
-const { newRoom, apply, tick, view, hydrate, cleanName } = require('./room');
+const { newRoom, apply, tick, view, hydrate, cleanName, cleanAvatar } = require('./room');
 
 const CODE_RE = /^[A-Z0-9]{3,10}$/; // eigen codes: 3 tot 10 letters of cijfers (gegenereerde codes zijn 4 letters)
 
 /** Maakt de kamer als de code vrij is; geeft anders null. */
-async function tryCreate(store, code, name, now) {
+async function tryCreate(store, code, name, avatar, now) {
   const probe = await store.poll(code, null, now, true); // true: verlopen kamers tellen niet mee
   if (probe.state) return null;
-  const { state, member } = newRoom(code, name);
+  const { state, member } = newRoom(code, name, avatar);
   state.version = 1;
   if (!(await store.cas(code, 0, state))) return null; // iemand was ons voor
   await store.poll(code, member.id, now); // aanwezigheid van de maker
@@ -32,12 +32,12 @@ async function handle(store, body, now = Date.now()) {
       if (raw) { // eigen code
         const wanted = raw.toUpperCase();
         if (!CODE_RE.test(wanted)) throw new Error('Kies een code van 3 tot 10 letters of cijfers');
-        const made = await tryCreate(store, wanted, body.name, now);
+        const made = await tryCreate(store, wanted, body.name, body.avatar, now);
         if (!made) throw new Error('Die code is al in gebruik, kies een andere');
         return made;
       }
       for (let i = 0; i < 20; i++) {
-        const made = await tryCreate(store, makeCode(), body.name, now);
+        const made = await tryCreate(store, makeCode(), body.name, body.avatar, now);
         if (made) return made;
       }
       throw new Error('Kon geen kamer maken');
@@ -54,7 +54,7 @@ async function handle(store, body, now = Date.now()) {
       if (body.t === 'join') {
         if (s.phase !== 'lobby') throw new Error('Het spel is al begonnen');
         if (s.members.length >= 10) throw new Error('Kamer is vol (max 10)');
-        me = { id: crypto.randomUUID(), token: crypto.randomUUID(), name: cleanName(body.name), bot: false };
+        me = { id: crypto.randomUUID(), token: crypto.randomUUID(), name: cleanName(body.name), bot: false, avatar: cleanAvatar(body.avatar) };
         s.members.push(me);
         seen[me.id] = now;
         await store.poll(code, me.id, now); // presence
