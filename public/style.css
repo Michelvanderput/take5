@@ -616,3 +616,11 @@ html.xmas .players.many { padding-top: 10px; }
 
 /* telefoon: tafelkaarten dichter op elkaar, zodat ook 10 spelers op één regel passen */
 @media (max-width: 560px) { .tray { gap: 4px; } .tray .who { max-width: calc(var(--bw, 40px) * .8); } }
+
+/* eigen kamercode en 'nog in een andere kamer' */
+#own-wrap { display: grid; gap: 6px; margin-top: -2px; }
+#own-wrap[hidden] { display: none; }
+#own-wrap small { text-align: center; font-size: .75rem; }
+.oldroom { padding: 9px 12px; border-radius: 12px; background: rgba(251, 191, 36, .14); border: 1px solid rgba(251, 191, 36, .4); text-align: center; font-size: .9rem; }
+.oldroom b { font-family: Outfit, sans-serif; letter-spacing: .12em; }
+.oldroom button.link { display: block; margin: 2px auto 0; color: #fcd34d; }

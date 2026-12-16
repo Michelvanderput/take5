@@ -2,6 +2,20 @@
 const crypto = require('crypto');
 const { newRoom, apply, tick, view, hydrate, cleanName } = require('./room');
 
+const CODE_RE = /^[A-Z0-9]{3,10}$/; // eigen codes: 3 tot 10 letters of cijfers (gegenereerde codes zijn 4 letters)
+
+/** Maakt de kamer als de code vrij is; geeft anders null. */
+async function tryCreate(store, code, name, now) {
+  const probe = await store.poll(code, null, now, true); // true: verlopen kamers tellen niet mee
+  if (probe.state) return null;
+  const { state, member } = newRoom(code, name);
+  state.version = 1;
+  if (!(await store.cas(code, 0, state))) return null; // iemand was ons voor
+  await store.poll(code, member.id, now); // aanwezigheid van de maker
+  const ctx = { now, seen: { [member.id]: now } };
+  return ok({ code, token: member.token, id: member.id, state: view(state, member.id, ctx) });
+}
+
 function makeCode() {
   const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
   let c = '';
@@ -14,20 +28,22 @@ async function handle(store, body, now = Date.now()) {
   try {
     if (!body || typeof body !== 'object') throw new Error('Ongeldig verzoek');
     if (body.t === 'create') {
+      const raw = body.code === undefined || body.code === null ? '' : String(body.code).trim();
+      if (raw) { // eigen code
+        const wanted = raw.toUpperCase();
+        if (!CODE_RE.test(wanted)) throw new Error('Kies een code van 3 tot 10 letters of cijfers');
+        const made = await tryCreate(store, wanted, body.name, now);
+        if (!made) throw new Error('Die code is al in gebruik, kies een andere');
+        return made;
+      }
       for (let i = 0; i < 20; i++) {
-        const code = makeCode();
-        const { state, member } = newRoom(code, body.name);
-        const probe = await store.poll(code, member.id, now);
-        if (probe.state) continue;
-        state.version = 1;
-        if (!(await store.cas(code, 0, state))) continue;
-        const ctx = { now, seen: { [member.id]: now } };
-        return ok({ code, token: member.token, id: member.id, state: view(state, member.id, ctx) });
+        const made = await tryCreate(store, makeCode(), body.name, now);
+        if (made) return made;
       }
       throw new Error('Kon geen kamer maken');
     }
     const code = String(body.code || '').toUpperCase();
-    if (!/^[A-Z]{4}$/.test(code)) throw new Error('Kamer niet gevonden');
+    if (!CODE_RE.test(code)) throw new Error('Kamer niet gevonden');
 
     for (let attempt = 0; attempt < 6; attempt++) {
       const { state: s, seen } = await store.poll(code, body.t === 'join' || typeof body.pid !== 'string' ? null : body.pid.slice(0, 40), now);

@@ -30,14 +30,14 @@ function sqlStore(query) {
       await query('CREATE TABLE IF NOT EXISTS take5_seen (code text NOT NULL, id text NOT NULL, ts bigint NOT NULL, PRIMARY KEY (code, id))');
     })().catch((e) => { ready = null; throw e; }));
   return {
-    async poll(code, id, now) {
+    async poll(code, id, now, forCreate = false) {
       await init();
       const [, seenRows, roomRows] = await Promise.all([
         id
           ? query('INSERT INTO take5_seen (code, id, ts) VALUES ($1,$2,$3) ON CONFLICT (code, id) DO UPDATE SET ts = EXCLUDED.ts', [code, id, now])
           : null,
         query('SELECT id, ts FROM take5_seen WHERE code = $1', [code]),
-        query('SELECT state FROM take5_rooms WHERE code = $1', [code]),
+        query(`SELECT state FROM take5_rooms WHERE code = $1${forCreate ? " AND updated > now() - interval '6 hours'" : ''}`, [code]),
       ].map((p) => p || Promise.resolve([]))).then((r) => [r[0], r[1], r[2]]);
       const seen = {};
       for (const r of seenRows) seen[r.id] = +r.ts;

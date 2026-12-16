@@ -9,6 +9,9 @@ let session = null;
 try { session = JSON.parse(localStorage.getItem('take5') || 'null'); } catch {}
 let pendingName = localStorage.getItem('take5name') || '';
 let pendingCode = '';
+let pendingOwn = ''; // zelfgekozen code bij 'kamer maken'
+let inviteCode = ''; // code uit een uitnodigingslink
+let oldSession = null; // bewaarde kamer, niet hervat omdat je via een uitnodiging voor een andere kamer kwam
 
 // Voorkeuren (blijven bewaard op dit apparaat)
 const prefs = (() => {
@@ -53,6 +56,8 @@ function onResponse(j) {
   if (j.token) {
     session = { code: j.code, token: j.token, id: j.id };
     localStorage.setItem('take5', JSON.stringify(session));
+    oldSession = null; inviteCode = '';
+    if (location.search) history.replaceState(null, '', location.pathname); // ?code=… is gebruikt
   }
   netOk();
   if (j.left) return clearSession();
@@ -61,6 +66,7 @@ function onResponse(j) {
   const changed = !S || cmp !== lastCmp;
   lastCmp = cmp;
   S = j.state;
+  if (location.search && S.code) history.replaceState(null, '', location.pathname); // ?code=… is gebruikt
   if (S.now) skew = S.now - Date.now();
   if (changed) render();
   chatUpdate(S.chat || []);
@@ -465,7 +471,7 @@ function renderHome() {
   document.documentElement.classList.remove('noscroll');
   const fan = [[8, -16], [15, -8], [55, 0], [40, 8], [77, 16]]
     .map(([n, rot], i) => `<div class="fan-card" style="--r:${rot}deg;--i:${i}">${cardHtml(n)}</div>`).join('');
-  const invited = pendingCode.length === 4;
+  const invited = !!inviteCode;
   app.innerHTML = `
     <section class="hero2">
       <div class="fan" aria-hidden="true">${fan}</div>
@@ -473,14 +479,17 @@ function renderHome() {
       <p>Niet de 6e kaart leggen! Speel online met 2 tot 10 vrienden, ieder op het eigen scherm.</p>
     </section>
     <div class="panel home-card">
-      ${invited ? `<div class="invited">🎉 Je bent uitgenodigd voor kamer <b>${esc(pendingCode)}</b></div>` : ''}
+      ${invited ? `<div class="invited">🎉 Je bent uitgenodigd voor kamer <b>${esc(inviteCode)}</b></div>` : ''}
+      ${oldSession ? `<div class="oldroom">Je zit nog in kamer <b>${esc(oldSession.code)}</b> <button class="link" id="back-old">Terug naar die kamer</button></div>` : ''}
       <label class="lbl" for="name">Jouw naam</label>
       <div class="name-row"><span id="homeav" class="avatar" style="--h:${hue(pendingName || 'Speler')}">${esc([...(pendingName || 'S')][0]).toUpperCase()}</span>
         <input id="name" placeholder="Hoe heet je?" maxlength="20" value="${esc(pendingName)}" autocomplete="nickname"></div>
       <button id="create" class="lg block ${invited ? 'sec' : ''}">🐮 Kamer maken</button>
+      <button class="link" id="own-toggle" aria-expanded="${!!pendingOwn}">✏️ Eigen kamercode kiezen</button>
+      <div id="own-wrap" ${pendingOwn ? '' : 'hidden'}><input id="owncode" placeholder="Bijv. FAMILIE of KERST2026" maxlength="10" value="${esc(pendingOwn)}" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" aria-label="Eigen kamercode (3 tot 10 letters of cijfers)" style="text-transform:uppercase;letter-spacing:.15em;text-align:center;font-weight:700"><small class="muted">3 tot 10 letters of cijfers. Laat leeg voor een willekeurige code.</small></div>
       <div class="or"><span>${invited ? 'of doe mee met de code' : 'of doe mee met een code'}</span></div>
       <div class="field">
-        <input id="code" placeholder="ABCD" maxlength="4" value="${esc(pendingCode)}" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" inputmode="text" enterkeyhint="go" aria-label="Kamercode" style="text-transform:uppercase;letter-spacing:.25em;text-align:center;font-weight:700">
+        <input id="code" placeholder="ABCD" maxlength="10" value="${esc(pendingCode)}" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" inputmode="text" enterkeyhint="go" aria-label="Kamercode" style="text-transform:uppercase;letter-spacing:.25em;text-align:center;font-weight:700">
         <button id="join" class="lg ${invited ? '' : 'sec'}">Deelnemen</button>
       </div>
       <button class="link" id="home-rules">📖 Hoe werkt het spel?</button>
@@ -492,12 +501,26 @@ function renderHome() {
     localStorage.setItem('take5name', pendingName);
     return pendingName || 'Speler';
   };
-  document.getElementById('create').onclick = () => send({ t: 'create', name: name() });
+  const own = document.getElementById('owncode');
+  document.getElementById('own-toggle').onclick = () => {
+    const w = document.getElementById('own-wrap');
+    w.hidden = !w.hidden;
+    document.getElementById('own-toggle').setAttribute('aria-expanded', !w.hidden);
+    if (!w.hidden) own.focus();
+  };
+  own.oninput = () => {
+    own.value = own.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
+    pendingOwn = own.value;
+  };
+  own.onkeydown = (e) => { if (e.key === 'Enter') document.getElementById('create').click(); };
+  document.getElementById('create').onclick = () => send({ t: 'create', name: name(), code: own.value.trim() });
+  const back = document.getElementById('back-old');
+  if (back) back.onclick = () => { session = oldSession; oldSession = null; send({ t: 'resume' }); };
   document.getElementById('join').onclick = () =>
     send({ t: 'join', name: name(), code: document.getElementById('code').value });
   const codeEl = document.getElementById('code');
   codeEl.oninput = () => {
-    codeEl.value = codeEl.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+    codeEl.value = codeEl.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
     pendingCode = codeEl.value;
   };
   document.getElementById('name').oninput = (e) => {
@@ -568,7 +591,7 @@ function renderLobby() {
     <section class="hero" style="padding-bottom:6px"><h1><span class="grad-text">Take 5!</span></h1></section>
     <div class="panel codebox">
       <div class="muted">Deel deze code met je vrienden</div>
-      <div class="code" id="codebig" role="button" tabindex="0" title="Tik om de code te kopiëren">${S.code}</div>
+      <div class="code" id="codebig" role="button" tabindex="0" title="Tik om de code te kopiëren" style="font-size:min(4.4rem, ${Math.max(7, Math.min(17.5, 100 / (S.code.length + 1.2))).toFixed(1)}vw)">${esc(S.code)}</div>
       <button class="sec" id="copy">🔗 ${navigator.share ? 'Deel uitnodiging' : 'Kopieer uitnodigingslink'}</button>
     </div>
     <div class="panel">
@@ -1337,7 +1360,16 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) snowS
 // ---------- start ----------
 xmasSync();
 const urlCode = new URLSearchParams(location.search).get('code');
-if (urlCode) pendingCode = urlCode.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); // vóór het tekenen, voor de uitnodigingsbanner
+if (urlCode) {
+  inviteCode = urlCode.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
+  pendingCode = inviteCode; // vóór het tekenen, voor de uitnodigingsbanner
+}
+// Een uitnodigingslink voor een andere kamer dan de bewaarde sessie? Dan wil je naar die nieuwe kamer:
+// de oude kamer hervatten we niet, maar je kunt er via een knop naar terug.
+if (session && inviteCode && session.code !== inviteCode) {
+  oldSession = session;
+  session = null;
+}
 if (session) {
   send({ t: 'resume' });
 } else {

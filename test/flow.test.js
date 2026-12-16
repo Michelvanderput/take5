@@ -304,3 +304,28 @@ test('chat', async () => {
   await w.must(bob, { t: 'chat', text: 'goed bezig' });
   assert.equal((await w.state(host)).chat.at(-1).text, 'goed bezig');
 });
+
+test('eigen kamercode: kiezen, bezet, ongeldig', async () => {
+  const w = world();
+  const a = await w.must(null, { t: 'create', name: 'Anna', code: 'familie' }); // kleine letters worden hoofdletters
+  assert.equal(a.code, 'FAMILIE');
+  const host = { code: a.code, token: a.token, id: a.id };
+  assert.equal((await w.state(host)).code, 'FAMILIE');
+  // bezet
+  await w.fail(null, { t: 'create', name: 'Bob', code: 'FAMILIE' }, /al in gebruik/);
+  await w.fail(null, { t: 'create', name: 'Bob', code: 'familie' }, /al in gebruik/);
+  // ongeldig: te kort, te lang, vreemde tekens
+  await w.fail(null, { t: 'create', name: 'Bob', code: 'AB' }, /3 tot 10/);
+  await w.fail(null, { t: 'create', name: 'Bob', code: 'ABCDEFGHIJK' }, /3 tot 10/);
+  await w.fail(null, { t: 'create', name: 'Bob', code: 'mijn kamer' }, /3 tot 10/);
+  await w.fail(null, { t: 'create', name: 'Bob', code: '<b>x</b>' }, /3 tot 10/);
+  // cijfers mogen, en een lege code geeft gewoon een willekeurige code
+  assert.equal((await w.must(null, { t: 'create', name: 'Cas', code: 'Kerst2026' })).code, 'KERST2026');
+  assert.match((await w.must(null, { t: 'create', name: 'Dan', code: '   ' })).code, /^[A-Z]{4}$/);
+  assert.match((await w.must(null, { t: 'create', name: 'Eva' })).code, /^[A-Z]{4}$/);
+  // deelnemen werkt met de eigen code, ook in kleine letters
+  const j = await w.must(null, { t: 'join', code: 'familie', name: 'Bob' });
+  assert.equal(j.state.players.length, 2);
+  await w.fail(null, { t: 'join', code: 'NIETBESTAAND', name: 'X' }, /niet gevonden/);
+  await w.fail(null, { t: 'join', code: 'A!', name: 'X' }, /niet gevonden/);
+});
