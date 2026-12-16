@@ -588,7 +588,8 @@ html.xmas .card.back::after { border-color: rgba(251, 191, 36, .75); }
 .santa-fly .sf-deer { margin-right: -.05em; animation: deerBob .5s ease-in-out infinite alternate; }
 .santa-fly .sf-deer:nth-child(2) { animation-delay: -.25s; }
 .santa-fly::after { content: "✨"; position: absolute; left: 100%; bottom: 0; font-size: .7em; opacity: .8; animation: deerBob .35s ease-in-out infinite alternate; }
-@keyframes santaFly { from { transform: translateX(-30vw) translateY(0); } 50% { transform: translateX(50vw) translateY(-14px); } to { transform: translateX(115vw) translateY(6px); } }
+/* scaleX(-1): de rendieren kijken naar links in het lettertype, maar we vliegen naar rechts */
+@keyframes santaFly { from { transform: translateX(-30vw) translateY(0) scaleX(-1); } 50% { transform: translateX(50vw) translateY(-14px) scaleX(-1); } to { transform: translateX(115vw) translateY(6px) scaleX(-1); } }
 @keyframes deerBob { to { transform: translateY(-5px) rotate(-4deg); } }
 @media (prefers-reduced-motion: reduce) { html.xmas #lights, html.xmas #lights::after, .santa-fly { animation: none; } }
 @media (max-width: 560px) { html.xmas #ground { height: 70px; } html.xmas main { padding-top: 20px; } }
