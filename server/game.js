@@ -38,6 +38,7 @@ class Game {
       hand: [],
       pile: [], // strafkaarten van deze ronde
       score: 0, // totaal na afgeronde rondes
+      stats: { takes: 0, biggest: 0, sixths: 0, clean: 0 }, // voor de prijzen aan het eind
     }));
     this.round = 0;
     this.rows = [];
@@ -49,6 +50,14 @@ class Game {
     this.lastEvent = null;
     this.eventSeq = 0;
     this.winners = [];
+  }
+
+  /** Houdt bij wat er gebeurt, voor de prijzen op het winnaarsscherm. */
+  _note(p, points, sixth) {
+    const st = (p.stats = p.stats || { takes: 0, biggest: 0, sixths: 0, clean: 0 }); // ook voor spellen die al liepen
+    st.takes++;
+    st.biggest = Math.max(st.biggest, points);
+    if (sixth) st.sixths++;
   }
 
   player(id) {
@@ -154,6 +163,7 @@ class Game {
     if (this.rows[row].length >= MAX_ROW) {
       const taken = this.rows[row];
       p.pile.push(...taken);
+      this._note(p, sumPoints(taken), true);
       this.rows[row] = [tc.card];
       ev = { type: 'sixth', playerId: p.id, card: tc.card, row, taken, points: sumPoints(taken) };
     } else {
@@ -173,6 +183,7 @@ class Game {
     const p = this.player(playerId);
     const taken = this.rows[rowIndex];
     p.pile.push(...taken);
+    this._note(p, sumPoints(taken), false);
     this.rows[rowIndex] = [tc.card];
     tc.done = true;
     this.cursor++;
@@ -194,6 +205,7 @@ class Game {
     for (const p of this.players) {
       roundPoints[p.id] = sumPoints(p.pile);
       p.score += roundPoints[p.id];
+      if (roundPoints[p.id] === 0) { p.stats = p.stats || { takes: 0, biggest: 0, sixths: 0, clean: 0 }; p.stats.clean++; }
     }
     this.turnCards = [];
     this.cursor = 0;

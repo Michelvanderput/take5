@@ -54,6 +54,9 @@ Tussenstand · na ronde x · schoon! 🎉 · meeste koeien · +x · Volgende ron
 ## Instellingen (⚙️)
 Kerstsfeer · Geluid · Spotkreten · Schudden en flitsen · Trillen · Scherm aan houden · 📖 Hoe werkt het spel? · 🔗 Nodig iemand uit
 
+## Winnaarsscherm
+🏆 {naam} wint! · ranglijst · Prijzen: 💥 Grootste klap ("pakte in één keer N koeienkoppen") · 🌧️ Pechvogel ("pakte N× een rij") · 6️⃣ Zesde-kaart-specialist ("legde N× de 6e kaart") · 🍀 Schoonste speler ("N rondes zonder koeien") · Nog een keer ↺
+
 ## Chat
 Chat · Nog geen berichten. Zeg iets liefs (of niet) 😏 · Typ een bericht… · Stuur · Snelle reacties: 😂 😭 👏 🔥 Boem! Sukkel 😅 GG
 

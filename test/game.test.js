@@ -88,3 +88,36 @@ test('volledige ronde en einde spel', () => {
   assert.ok(['gameOver', 'roundEnd'].includes(g.phase));
   assert.ok(g.players.every((p) => p.hand.length === 0));
 });
+
+test('prijzen: statistieken per speler (rij pakken, grootste klap, 6e kaart, schone ronde)', () => {
+  const g = setup([[1, 2, 3, 4, 5], [50], [60], [70]], [[6, 90], [80, 91]]);
+  playTurn(g, [6, 80]);
+  g.step(); // p0 legt de 6e kaart: pakt 1+1+1+1+2 = 6
+  assert.deepEqual(g.player('p0').stats, { takes: 1, biggest: 6, sixths: 1, clean: 0 });
+  assert.equal(g.player('p1').stats.takes, 0);
+
+  // te lage kaart: een rij kiezen telt als pakken, maar niet als 6e kaart
+  const h = setup([[10], [20], [30], [40]], [[5, 90], [50, 91]]);
+  playTurn(h, [5, 50]);
+  assert.equal(h.step().type, 'needRow');
+  h.chooseRow('p0', 1);
+  assert.deepEqual(h.player('p0').stats, { takes: 1, biggest: 3, sixths: 0, clean: 0 });
+});
+
+test('prijzen: schone rondes worden geteld aan het eind van de ronde', () => {
+  const g = new Game([{ id: 'a' }, { id: 'b' }], { targetScore: 9999 });
+  g.startRound();
+  // niemand pakt iets: speel 10 beurten met kaarten die altijd aansluiten is lastig te sturen, dus forceer de ronde
+  g.players.forEach((p) => { p.hand = []; p.pile = []; });
+  g.players[0].pile = [55];
+  g.turnCards = []; g.cursor = 0; g.phase = 'resolving';
+  const ev = g.step();
+  assert.equal(ev.type, 'roundEnd');
+  assert.equal(g.player('a').stats.clean, 0);
+  assert.equal(g.player('b').stats.clean, 1);
+  // een spel dat al liep zonder stats (oude opslag) crasht niet
+  delete g.player('b').stats;
+  g.startRound(); g.players.forEach((p) => { p.hand = []; p.pile = []; }); g.turnCards = []; g.phase = 'resolving';
+  assert.doesNotThrow(() => g.step());
+  assert.equal(g.player('b').stats.clean, 1);
+});

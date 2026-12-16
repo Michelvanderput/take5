@@ -116,6 +116,7 @@ function view(s, forId, ctx) {
       roundPoints: gp ? sumPoints(gp.pile) : 0,
       handCount: gp ? gp.hand.length : 0,
       hasChosen: g ? g.chosen[m.id] !== undefined || g.phase !== 'choosing' : false,
+      stats: gp && g.phase === 'gameOver' ? gp.stats || { takes: 0, biggest: 0, sixths: 0, clean: 0 } : undefined,
     };
   });
   const v = {

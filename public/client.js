@@ -509,6 +509,26 @@ function renderHome() {
   codeEl.onkeydown = (e) => { if (e.key === 'Enter') document.getElementById('join').click(); };
 }
 
+/** Prijzen aan het eind van het spel, uit de statistieken die de server bijhoudt. Gelijke stand: iedereen krijgt hem. */
+function awardsFor(players) {
+  const defs = [
+    ['💥', 'Grootste klap', (s) => s.biggest, 1, (n) => `pakte in één keer ${n} koeienkoppen`],
+    ['🌧️', 'Pechvogel', (s) => s.takes, 2, (n) => `pakte ${n}× een rij`],
+    ['6️⃣', 'Zesde-kaart-specialist', (s) => s.sixths, 1, (n) => `legde ${n}× de 6e kaart`],
+    ['🍀', 'Schoonste speler', (s) => s.clean, 1, (n) => `${n} ${n === 1 ? 'ronde' : 'rondes'} zonder koeien`],
+  ];
+  const out = [];
+  for (const [icon, title, get, min, text] of defs) {
+    const vals = players.map((p) => get(p.stats || { takes: 0, biggest: 0, sixths: 0, clean: 0 }));
+    const top = Math.max(...vals);
+    if (top < min) continue;
+    const winners = players.filter((_, i) => vals[i] === top);
+    if (players.length > 1 && winners.length === players.length) continue; // iedereen gelijk: geen prijs
+    out.push({ icon, title, names: winners.map((p) => p.name), detail: text(top) });
+  }
+  return out;
+}
+
 // Live stand: tijdens een ronde tellen de al gepakte punten mee (na afloop zit alles al in `score`)
 let lastLeaders = '';
 const liveTotal = (p) => p.score + (S.gamePhase === 'roundEnd' || S.gamePhase === 'gameOver' ? 0 : p.roundPoints);
@@ -520,13 +540,14 @@ function playersHtml(waiting) {
   const leaders = worst > best ? S.players.filter((_, i) => totals[i] === best).map((p) => p.id).join(',') : '';
   const changed = leaders !== lastLeaders && !!leaders; // animatie alleen als de leider wisselt
   lastLeaders = leaders;
-  return `<div class="players">${S.players.map((p, i) => {
+  const many = S.players.length > (innerWidth <= 560 ? 3 : 6); // veel spelers: raster onder elkaar i.p.v. wegscrollen
+  return `<div class="players ${many ? 'many' : ''}">${S.players.map((p, i) => {
     const dot = !p.connected ? '' : waiting ? `<i class="dot ${p.hasChosen ? 'ok' : 'think'}"></i>` : '';
     const pct = Math.min(100, Math.round((totals[i] / S.targetScore) * 100));
     const leads = worst > best && totals[i] === best; // kroon: laagste stand (alleen als er verschil is)
     return `<div class="pl ${p.id === S.you ? 'me' : ''} ${p.connected ? '' : 'off'} ${leads ? 'lead' : ''}" data-pid="${p.id}">
       <span class="avatar" style="--h:${hue(p.name)}">${esc([...p.name][0] || '?').toUpperCase()}${dot}</span>
-      <span class="nm">${p.bot ? '🤖 ' : ''}${esc(p.name)}${leads ? ` <span class="crown ${changed ? 'new' : ''}">👑</span>` : ''}</span>
+      <span class="nm">${p.bot ? '<span class="bot-ic">🤖 </span>' : ''}${esc(p.name)}${leads ? ` <span class="crown ${changed ? 'new' : ''}">👑</span>` : ''}</span>
       <span class="sc"><b data-pid="${p.id}" data-score="${p.score}">${p.score}</b>${p.roundPoints && S.gamePhase !== 'roundEnd' && S.gamePhase !== 'gameOver' ? ` <span style="color:var(--t5)">+${p.roundPoints}</span>` : ''} ${cowSvg()}</span>
       <span class="bar"><i class="${pct >= 75 ? 'hi' : ''}" style="width:${pct}%"></i></span></div>`;
   }).join('')}</div>`;
@@ -592,37 +613,56 @@ function renderLobby() {
   }
 }
 
-/** Meet of het spel in beeld past en verklein de kaarten tot dat zo is: nooit een scrollbalk in het spel. */
+/** Zoekt de grootste kaartmaat waarbij het spel precies in beeld past: nooit een scrollbalk in het spel.
+ *  Telefoon: eerst het bord laten krimpen (tot 34), dan de hand (tot 42), pas dan het bord verder (tot 28).
+ *  Gebruikt een zoekactie in plaats van kleine stapjes, want de hoogte springt als de tafel naar een tweede regel gaat. */
 function fitGame() {
   const root = document.documentElement;
   root.classList.remove('noscroll');
   const dock = app.querySelector('.dock');
-  const narrow = innerWidth <= 820; // telefoon/tablet: de hand (waar je op tikt) blijft groot, het bord krimpt eerst
+  const narrow = innerWidth <= 820; // telefoon/tablet: de hand (waar je op tikt) blijft groot
   const fitting = !(S && S.gamePhase === 'gameOver');
   const dpr = window.devicePixelRatio || 1;
   const snap = (v) => Math.floor(v * dpr) / dpr; // hele fysieke pixels
   const cap = Math.min(66, innerWidth * 0.135);
-  let cw = snap(cap); // handkaarten
-  let bw = snap(narrow ? Math.min(62, (innerWidth - 110) / 5.2) : cap * 0.8); // kaarten op het bord en de tafel
-  for (let i = 0; i < 40; i++) {
+  const bwCap = snap(narrow ? Math.min(62, (innerWidth - 110) / 5.2) : cap * 0.8);
+  const apply = (cw, bw) => {
     root.style.setProperty('--cw', cw + 'px');
     root.style.setProperty('--bw', bw + 'px');
     root.style.setProperty('--dock-h', (dock ? dock.offsetHeight + 6 : 16) + 'px');
-    if (!fitting) return;
-    const over = root.scrollHeight - innerHeight;
-    if (over <= 0) break;
-    const [pcw, pbw] = [cw, bw];
-    if (narrow) {
-      if (bw > 34) bw = snap(Math.max(34, bw - Math.max(0.5, over / 7.1))); // bord + tafel: ~7 px hoogte per px breedte (leesbaar blijven!)
-      else if (cw > 42) cw = snap(Math.max(42, cw - Math.max(0.5, over / 1.6))); // hand
-      else if (bw > 28) bw = snap(Math.max(28, bw - Math.max(0.5, over / 7.1))); // laatste redmiddel
-    } else {
-      cw = snap(Math.max(30, cw - Math.max(0.6, over / 6.8)));
-      bw = snap(cw * 0.8);
+  };
+  const fits = () => root.scrollHeight <= innerHeight;
+  // grootste waarde in [lo, hi] waarbij het past (hoger = altijd hoger); geeft lo terug als zelfs lo niet past
+  const search = (lo, hi, set) => {
+    set(lo);
+    if (!fits()) return lo;
+    let best = lo;
+    for (let i = 0; i < 9 && hi - lo > 0.4; i++) {
+      const mid = snap((lo + hi) / 2);
+      if (mid <= lo) break;
+      set(mid);
+      if (fits()) { best = mid; lo = mid; } else hi = mid;
     }
-    if (cw === pcw && bw === pbw) break;
+    set(best);
+    return best;
+  };
+  let cw = snap(cap);
+  let bw = bwCap;
+  apply(cw, bw);
+  if (!fitting) return;
+  if (!fits()) {
+    if (narrow) {
+      bw = search(Math.min(34, bwCap), bwCap, (v) => apply(cw, v));
+      if (!fits()) {
+        bw = Math.min(34, bwCap);
+        cw = search(42, cw, (v) => apply(v, bw));
+        if (!fits()) { cw = 42; bw = search(28, bw, (v) => apply(42, v)); }
+      }
+    } else {
+      cw = search(30, cw, (v) => apply(v, snap(v * 0.8)));
+    }
   }
-  if (fitting && root.scrollHeight <= innerHeight) root.classList.add('noscroll');
+  if (fits()) root.classList.add('noscroll');
 }
 addEventListener('resize', () => { if (app.classList.contains('game') && S) fitGame(); });
 
@@ -706,8 +746,10 @@ function renderGame() {
   let over = '';
   if (g === 'gameOver') {
     const rank = S.players.slice().sort((a, b) => a.score - b.score);
+    const awards = awardsFor(S.players);
     over = `<div class="panel" style="margin-top:14px"><h2 class="grad-text" style="font-size:1.8rem">🏆 ${S.winners.map((id) => esc(name(id))).join(' & ')} wint!</h2>
       <div class="podium">${rank.map((p, i) => `<div class="prow ${S.winners.includes(p.id) ? 'win' : ''}"><span class="rk">${i + 1}</span>${avatar(p.name)}<span class="nm">${esc(p.name)}</span><span class="pts">${p.score} ${cowSvg()}</span></div>`).join('')}</div>
+      ${awards.length ? `<div class="rl-title">Prijzen</div><div class="awards">${awards.map((a, i) => `<div class="award" style="--i:${i}"><span class="aw-ic">${a.icon}</span><span class="aw-t">${a.title}</span><b class="aw-n">${a.names.map(esc).join(' & ')}</b><small>${a.detail}</small></div>`).join('')}</div>` : ''}
       ${S.hostId === S.you ? '<button id="rematch" class="lg">Nog een keer ↺</button>' : '<p class="muted">Wachten op de host…</p>'}</div>`;
   }
 
