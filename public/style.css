@@ -635,3 +635,9 @@ html.xmas .players.many { padding-top: 10px; }
 #homepick .avopt .avatar { width: 64px; height: 64px; font-size: 1.6rem; }
 @media (min-width: 560px) { #homepick .avpick { grid-template-columns: repeat(7, 1fr); } #homepick .avopt .avatar { width: 58px; height: 58px; } }
 #homeav .avatar { width: 56px; height: 56px; font-size: 1.4rem; }
+/* lobby: grotere avatars, blijven binnen het venster */
+.pcard .avatar { width: 64px; height: 64px; font-size: 1.6rem; }
+.pcard { min-width: 0; }
+.pcard .pname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.avpick.lobbypick { display: grid; grid-template-columns: repeat(auto-fit, minmax(56px, 1fr)); gap: 8px; justify-items: center; }
+.avpick.lobbypick .avopt .avatar { width: 54px; height: 54px; font-size: 1.4rem; }

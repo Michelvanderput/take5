@@ -627,7 +627,7 @@ function renderLobby() {
         ${host && p.id !== S.you ? `<button class="sec sm kick" data-kick="${p.id}" title="Verwijder ${esc(p.name)} uit de kamer" aria-label="Verwijder ${esc(p.name)}">✕</button>` : ''}</div>`).join('')}</div>
     </div>
     <div class="panel">
-      <div class="lbl">Jouw gezicht</div>${avPicker(me.avatar || 0, me.name)}
+      <div class="lbl">Jouw gezicht</div>${avPicker(me.avatar || 0, me.name).replace('class="avpick"', 'class="avpick lobbypick"')}
     </div>
     <div class="panel">
       <div class="row-flex">
