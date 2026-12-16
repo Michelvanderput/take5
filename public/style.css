@@ -641,3 +641,11 @@ html.xmas .players.many { padding-top: 10px; }
 .pcard .pname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .avpick.lobbypick { display: grid; grid-template-columns: repeat(auto-fit, minmax(56px, 1fr)); gap: 8px; justify-items: center; }
 .avpick.lobbypick .avopt .avatar { width: 54px; height: 54px; font-size: 1.4rem; }
+/* startscherm: avatars passen altijd binnen de kaart */
+#homepick .avpick { grid-template-columns: repeat(auto-fit, minmax(0, 64px)); justify-content: space-between; max-width: 100%; }
+#homepick .avopt { max-width: 100%; }
+#homepick .avopt .avatar { width: min(64px, 21vw); height: min(64px, 21vw); }
+@media (min-width: 560px) { #homepick .avpick { grid-template-columns: repeat(7, minmax(0, 58px)); } #homepick .avopt .avatar { width: 58px; height: 58px; } }
+#homepick .avpick { grid-template-columns: repeat(4, minmax(0, 1fr)); justify-content: stretch; padding: 4px 6px; gap: 10px 6px; box-sizing: border-box; }
+#homepick .avopt .avatar { width: min(64px, 18vw); height: min(64px, 18vw); }
+@media (min-width: 560px) { #homepick .avpick { grid-template-columns: repeat(7, minmax(0, 1fr)); } #homepick .avopt .avatar { width: 58px; height: 58px; } }
