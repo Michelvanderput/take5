@@ -19,7 +19,7 @@ const BOT_NAMES = ['Koe Klaas', 'Bella', 'Dolly', 'Muu-ke', 'Gerda', 'Stier Piet
 
 const hydrate = (d) => Object.assign(Object.create(Game.prototype), d, { rng: Math.random });
 const cleanName = (n) => String(n || '').replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 20) || 'Speler';
-const AVATARS = 6; // plaatjes in public/avatars/1..6.webp
+const AVATARS = 7; // plaatjes in public/avatars/1..7.webp
 const cleanAvatar = (v) => (Number.isInteger(v) && v >= 1 && v <= AVATARS ? v : 0);
 const connected = (s, m, ctx) => m.bot || (ctx.seen[m.id] && ctx.now - ctx.seen[m.id] < PRESENCE_MS);
 const isAuto = (s, id, ctx) => {

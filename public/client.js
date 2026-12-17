@@ -10,7 +10,7 @@ try { session = JSON.parse(localStorage.getItem('take5') || 'null'); } catch {}
 let pendingName = localStorage.getItem('take5name') || '';
 let pendingAv = 0; // gekozen avatar (1-6), 0 = letter
 try { pendingAv = +localStorage.getItem('take5avatar') || 0; } catch {}
-const AVATARS = 6;
+const AVATARS = 7;
 let pendingCode = '';
 let pendingOwn = ''; // zelfgekozen code bij 'kamer maken'
 let inviteCode = ''; // code uit een uitnodigingslink
